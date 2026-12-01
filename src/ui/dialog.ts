@@ -1,5 +1,6 @@
+import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
-import { h } from './dom';
+import { h, syncArabicLang } from './dom';
 
 type Tone = 'primary' | 'danger' | 'plain';
 
@@ -110,7 +111,17 @@ export function promptDialog({ title, label, initial = '', placeholder, maxLengt
     title,
     cancelValue: null,
     body: (close) => {
-      const input = h('input', { class: 'field', value: initial, placeholder, maxLength, 'aria-label': label, autofocus: true, dir: 'auto' });
+      const input = h('input', {
+        class: 'field',
+        value: initial,
+        placeholder,
+        maxLength,
+        'aria-label': label,
+        autofocus: true,
+        dir: 'auto',
+        lang: hasArabic(initial) ? 'ar' : undefined,
+        oninput: () => syncArabicLang(input, input.value),
+      });
       const submit = (event: Event) => {
         event.preventDefault();
         close(input.value);

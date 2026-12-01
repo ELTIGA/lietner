@@ -105,8 +105,8 @@ There is no realtime connection and no polling. While the backend is unreachable
 
 ## Offline and installation
 
-- `vite-plugin-pwa` generates a Workbox service worker. It precaches the app shell, every app chunk except the sign-in SDK, and the Latin font subsets. Guest mode works fully offline.
-- The fonts (Fraunces, IBM Plex Sans and IBM Plex Mono) are self-hosted through Fontsource. The app makes no Google Fonts requests.
+- `vite-plugin-pwa` generates a Workbox service worker. It precaches the app shell, every app chunk except the sign-in SDK, and the Latin and Arabic font subsets. Guest mode works fully offline.
+- The fonts (Fraunces, Noto Naskh Arabic, IBM Plex Sans, IBM Plex Sans Arabic and IBM Plex Mono) are self-hosted through Fontsource. The app makes no Google Fonts requests.
 - When a new version is ready, a toast offers a reload. It never appears during a review.
 
 ## Telemetry and privacy (`src/telemetry`)

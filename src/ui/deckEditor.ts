@@ -3,10 +3,11 @@ import { parseImport } from '../data/import';
 import { today } from '../domain/day';
 import type { Card } from '../domain/types';
 import { LIMITS, MASTERED } from '../domain/types';
+import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
 import type { App } from './app';
 import { confirmDialog } from './dialog';
-import { h, watchKeyboardInset } from './dom';
+import { h, syncArabicLang, watchKeyboardInset } from './dom';
 import { showError } from './toast';
 
 /** Slide-in drawer for renaming a deck, adding/importing cards and editing the card list. */
@@ -67,7 +68,9 @@ export class DeckEditor {
       value: deck.name,
       'aria-label': t.editor.deckName,
       dir: 'auto',
+      lang: hasArabic(deck.name) ? 'ar' : undefined,
       maxLength: 80,
+      oninput: () => syncArabicLang(name, name.value),
       onchange: () => void this.app.deps.repo.renameDeck(deck.id, name.value).catch((error: unknown) => showError(error, t.errors.saveFailed)),
     });
 
@@ -86,6 +89,7 @@ export class DeckEditor {
       required: true,
       dir: 'auto',
       maxLength: LIMITS.sideChars,
+      oninput: () => syncArabicLang(front, front.value),
     });
     const back = h('textarea', {
       class: 'field',
@@ -95,6 +99,7 @@ export class DeckEditor {
       required: true,
       dir: 'auto',
       maxLength: LIMITS.sideChars,
+      oninput: () => syncArabicLang(back, back.value),
     });
     const submit = async (event: Event) => {
       event.preventDefault();
@@ -108,6 +113,8 @@ export class DeckEditor {
       await this.refreshCards();
       front.value = '';
       back.value = '';
+      syncArabicLang(front, '');
+      syncArabicLang(back, '');
       this.element.querySelector<HTMLTextAreaElement>('textarea')?.focus();
     };
     const form = h(
@@ -126,7 +133,7 @@ export class DeckEditor {
 
   private importSection(): HTMLElement {
     const preview = h('p', { class: 'import-preview', 'aria-live': 'polite' });
-    const paste = h('textarea', { class: 'field mono', rows: 3, placeholder: t.editor.importPlaceholder, 'aria-label': t.editor.importText });
+    const paste = h('textarea', { class: 'field mono', rows: 3, dir: 'auto', placeholder: t.editor.importPlaceholder, 'aria-label': t.editor.importText });
     const confirm = h('button', { class: 'btn primary', type: 'button', disabled: true }, t.editor.import);
 
     const preparse = (text: string) => {
@@ -189,8 +196,20 @@ export class DeckEditor {
     const save = () =>
       void this.app.deps.repo.updateCard(card.id, { front: front.value, back: back.value }).catch((error: unknown) => showError(error, t.errors.saveFailed));
     const field = { class: 'field inline', rows: 1, onchange: save, dir: 'auto', maxLength: LIMITS.sideChars };
-    const front = h('textarea', { ...field, value: card.front, 'aria-label': t.editor.front });
-    const back = h('textarea', { ...field, value: card.back, 'aria-label': t.editor.back });
+    const front = h('textarea', {
+      ...field,
+      value: card.front,
+      lang: hasArabic(card.front) ? 'ar' : undefined,
+      'aria-label': t.editor.front,
+      oninput: () => syncArabicLang(front, front.value),
+    });
+    const back = h('textarea', {
+      ...field,
+      value: card.back,
+      lang: hasArabic(card.back) ? 'ar' : undefined,
+      'aria-label': t.editor.back,
+      oninput: () => syncArabicLang(back, back.value),
+    });
     const remove = async () => {
       await this.app.deps.repo.deleteCard(card.id);
       await this.refreshCards();

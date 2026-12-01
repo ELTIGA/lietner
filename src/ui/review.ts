@@ -2,10 +2,11 @@ import { today } from '../domain/day';
 import { sessionQueue } from '../domain/leitner';
 import type { Card } from '../domain/types';
 import { MASTERED } from '../domain/types';
+import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
 import type { App } from './app';
 import { relativeDay } from './app';
-import { h, kbd } from './dom';
+import { h, kbd, shortcutKey } from './dom';
 import type { SwipeTarget } from './gestures';
 import type { ToastHandle } from './toast';
 import { showToast } from './toast';
@@ -67,7 +68,7 @@ export class ReviewSession implements SwipeTarget {
   }
 
   handleKey(event: KeyboardEvent): void {
-    const key = event.key.toLowerCase();
+    const key = shortcutKey(event);
     if (key === 'z') {
       event.preventDefault();
       if (!event.repeat) this.undo();
@@ -262,7 +263,15 @@ export class ReviewSession implements SwipeTarget {
       h('div', { class: 'review-controls' }, ...controls),
       h('p', { class: 'review-hint' }, t.review.hint, kbd('S'), t.review.hintSkip),
     );
-    if (this.current) this.mirror.textContent = this.revealed ? t.review.answerText(this.current.back) : t.review.questionText(this.current.front);
+    if (this.current) {
+      const content = this.revealed ? this.current.back : this.current.front;
+      if (hasArabic(content)) {
+        const prefix = this.revealed ? t.review.answerText('') : t.review.questionText('');
+        this.mirror.replaceChildren(prefix, h('span', { dir: 'auto', lang: 'ar' }, content));
+      } else {
+        this.mirror.textContent = this.revealed ? t.review.answerText(content) : t.review.questionText(content);
+      }
+    }
   }
 
   private showSummary(): void {

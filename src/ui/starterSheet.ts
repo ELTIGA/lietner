@@ -1,6 +1,7 @@
 import type { ImportResult } from '../data/import';
 import { parseImport } from '../data/import';
 import { today } from '../domain/day';
+import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
 import type { App } from './app';
 import { showImportPreview } from './deckEditor';
@@ -19,6 +20,7 @@ export class StarterSheet {
   private readonly paste = h('textarea', {
     class: 'field mono',
     rows: 3,
+    dir: 'auto',
     placeholder: t.starter.pastePlaceholder,
     'aria-label': t.starter.pasteLabel,
   });
@@ -59,7 +61,7 @@ export class StarterSheet {
         },
         '✕',
       ),
-      h('p', { class: 'eyebrow' }, deck?.name ?? ''),
+      h('p', { class: 'eyebrow', dir: 'auto', lang: hasArabic(deck?.name ?? '') ? 'ar' : undefined }, deck?.name ?? ''),
       h('h1', { class: 'home-status', 'aria-live': 'polite' }, t.starter.title),
       h(
         'ol',

@@ -29,7 +29,9 @@ export function isLive<T extends SyncFields>(row: T | undefined): row is T {
 }
 
 function checkSides(draft: CardDraft): void {
-  if (charLength(draft.front.trim()) > LIMITS.sideChars || charLength(draft.back.trim()) > LIMITS.sideChars) throw new LimitError('sideChars');
+  if (charLength(draft.front.trim().normalize('NFC')) > LIMITS.sideChars || charLength(draft.back.trim().normalize('NFC')) > LIMITS.sideChars) {
+    throw new LimitError('sideChars');
+  }
 }
 
 /** Local data access. Every write marks rows dirty for sync; deletes leave tombstones and reads skip them. */
@@ -63,7 +65,7 @@ export class Repo {
     const now = Date.now();
     const deck: Deck = {
       id: options.id ?? crypto.randomUUID(),
-      name: name.trim().slice(0, LIMITS.deckName) || t.untitledDeck,
+      name: name.trim().normalize('NFC').slice(0, LIMITS.deckName) || t.untitledDeck,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -109,7 +111,7 @@ export class Repo {
   async renameDeck(id: string, name: string): Promise<void> {
     const deck = await this.db.get('decks', id);
     if (!isLive(deck)) return;
-    const trimmed = name.trim().slice(0, LIMITS.deckName);
+    const trimmed = name.trim().normalize('NFC').slice(0, LIMITS.deckName);
     if (!trimmed || trimmed === deck.name) return;
     await this.db.put('decks', touch({ ...deck, name: trimmed }, deck));
     this.changed();
@@ -148,7 +150,9 @@ export class Repo {
     if ((await this.countCards()) + drafts.length > LIMITS.cards) throw new LimitError('cards');
     const now = Date.now();
     // Offset createdAt so bulk imports keep their file order.
-    const cards = drafts.map((draft, index) => newCard(draft, deckId, day, ids?.[index] ?? crypto.randomUUID(), now + index));
+    const cards = drafts.map((draft, index) =>
+      newCard({ front: draft.front.normalize('NFC'), back: draft.back.normalize('NFC') }, deckId, day, ids?.[index] ?? crypto.randomUUID(), now + index),
+    );
     const tx = this.db.transaction('cards', 'readwrite');
     await Promise.all([...cards.map((card) => tx.store.put(card)), tx.done]);
     this.changed();
@@ -159,8 +163,8 @@ export class Repo {
     checkSides(draft);
     const card = await this.db.get('cards', id);
     if (!isLive(card)) return;
-    const front = draft.front.trim();
-    const back = draft.back.trim();
+    const front = draft.front.trim().normalize('NFC');
+    const back = draft.back.trim().normalize('NFC');
     if (front === card.front && back === card.back) return;
     await this.db.put('cards', touch({ ...card, front, back }, card));
     this.changed();

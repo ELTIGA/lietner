@@ -52,9 +52,9 @@
   --miss: #b8402b;
   --radius: 6px;
   --shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7), 0 2px 0 rgba(0, 0, 0, 0.25);
-  --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, serif;
-  --font-ui: 'IBM Plex Sans', 'IBM Plex Sans Fallback', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace;
+  --font-display: 'Fraunces', 'Noto Naskh Arabic', 'Fraunces Fallback', Georgia, serif;
+  --font-ui: 'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Sans Fallback', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Sans Arabic', 'IBM Plex Mono Fallback', ui-monospace, monospace;
   color-scheme: dark;
 }
 
@@ -163,6 +163,11 @@ body {
 
 .deck-select option {
   color: var(--ink);
+}
+
+.deck-select[dir='rtl'] {
+  padding: 8px 12px 8px 34px;
+  background-position: left 12px center;
 }
 
 .topbar-actions {
@@ -431,6 +436,14 @@ kbd {
   color: var(--ink-soft);
 }
 
+/* Non-zero letter-spacing breaks cursive Arabic connections. */
+.eyebrow:lang(ar) {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .home-status {
   margin: 0 0 8px;
   font: 600 27px / 1.2 var(--font-display);
@@ -548,6 +561,11 @@ kbd {
   color: var(--ink);
   font: 15px / 1.4 var(--font-ui);
   resize: vertical;
+  unicode-bidi: plaintext;
+}
+
+.field:lang(ar) {
+  line-height: 1.65;
 }
 
 .field.mono {
@@ -576,13 +594,17 @@ kbd {
   font: 600 22px var(--font-display);
   border-color: transparent;
   background: transparent;
-  padding-left: 0;
+  padding-inline-start: 0;
+}
+
+.title-field:lang(ar) {
+  line-height: 1.45;
 }
 
 .title-field:hover,
 .title-field:focus {
   border-color: var(--rule);
-  padding-left: 8px;
+  padding-inline-start: 8px;
 }
 
 .file-input {
@@ -1342,6 +1364,7 @@ body:has(.review-hud .review-controls) .toasts {
   color: var(--ink);
   box-shadow: var(--shadow);
   text-align: center;
+  overflow-y: auto;
   will-change: transform;
 }
 
@@ -1366,6 +1389,11 @@ body:has(.review-hud .review-controls) .toasts {
   font: 600 clamp(20px, 5vw, 34px) / 1.25 var(--font-display);
   overflow-wrap: anywhere;
   white-space: pre-line;
+  unicode-bidi: plaintext;
+}
+
+.text-card-text:lang(ar) {
+  line-height: 1.6;
 }
 
 /* ---------- Touch screens ---------- */

@@ -4,7 +4,7 @@ import type { Box, Card } from '../domain/types';
 import { MASTERED } from '../domain/types';
 import type { AnimationSpeed, CardView, DeskView } from '../scene/views';
 import { t } from '../strings';
-import { h } from './dom';
+import { h, syncArabicLang } from './dom';
 
 const BOXES: Box[] = [1, 2, 3, 4, 5, MASTERED];
 const DURATION = { draw: 0.3, flip: 0.3, file: 0.35, settle: 0.25, follow: 0.1 } as const;
@@ -152,9 +152,11 @@ export class TextCard implements CardView {
 
   private showSide(): void {
     if (!this.card) return;
+    const content = this.flipped ? this.card.back : this.card.front;
     this.element.classList.toggle('back', this.flipped);
     this.label.textContent = `${this.flipped ? t.card.answer : t.card.question} ${t.card.box(this.card.box)}`;
-    this.text.textContent = this.flipped ? this.card.back : this.card.front;
+    this.text.textContent = content;
+    syncArabicLang(this.text, content);
   }
 
   private run(timeline: gsap.core.Timeline): Promise<void> {

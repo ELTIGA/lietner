@@ -1,3 +1,5 @@
+import { hasArabic } from '../scene/wrap';
+
 type Child = Node | string | null | undefined | false;
 type Props = Record<string, unknown> & { class?: string; dataset?: Record<string, string> };
 
@@ -33,6 +35,22 @@ export function downloadText(filename: string, text: string, type = 'application
 export function isTyping(event: KeyboardEvent): boolean {
   const target = event.target as HTMLElement | null;
   return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+}
+
+/**
+ * Lowercased shortcut key. Falls back to the physical key (`event.code`) when a non-Latin
+ * keyboard layout (such as Arabic) is active, so J/F/S/Z/E still work after typing cards.
+ */
+export function shortcutKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  const key = event.key.toLowerCase();
+  if (key.length === 1 && key.charCodeAt(0) > 0x7f && /^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase();
+  return key;
+}
+
+/** Marks an element `lang="ar"` when it holds Arabic script so typography and screen readers adapt. */
+export function syncArabicLang(element: HTMLElement, text: string): void {
+  if (hasArabic(text)) element.lang = 'ar';
+  else element.removeAttribute('lang');
 }
 
 /** True while any modal <dialog> is open; global shortcuts stand down. */

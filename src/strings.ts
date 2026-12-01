@@ -4,6 +4,7 @@
  */
 
 import { LIMITS } from './domain/types';
+import { isRtl } from './scene/wrap';
 
 const numberFormat = new Intl.NumberFormat('en');
 const pluralRules = new Intl.PluralRules('en');
@@ -159,7 +160,8 @@ Reply with exactly one JSON code block in this shape, and nothing else:
     deleteCard: (front: string) => `Delete card ${front}`,
     deleteDeck: 'Delete deck',
     deleteDeckTitle: 'Delete deck?',
-    deleteDeckConfirm: (name: string, cards: number) => `Delete “${name}” and all ${plural(cards, 'card')}? This cannot be undone.`,
+    deleteDeckConfirm: (name: string, cards: number) =>
+      `Delete “${isRtl(name) ? `\u2068${name}\u2069` : name}” and all ${plural(cards, 'card')}? This cannot be undone.`,
   },
 
   settings: {

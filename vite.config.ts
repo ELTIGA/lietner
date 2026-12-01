@@ -38,9 +38,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Everything a guest needs offline, including the Latin font files. Other font subsets
+        // Everything a guest needs offline, including the Latin and Arabic font files. Other font subsets
         // and the sign-in SDK chunk are cached the first time they're used.
-        globPatterns: ['**/*.{html,css,svg,png,ico}', 'assets/*.js', 'assets/*-latin-[0-9]*.woff2', 'assets/*-latin-ext-*.woff2'],
+        globPatterns: [
+          '**/*.{html,css,svg,png,ico}',
+          'assets/*.js',
+          'assets/*-latin-[0-9]*.woff2',
+          'assets/*-latin-ext-*.woff2',
+          'assets/*-arabic-[0-9]*.woff2',
+        ],
         globIgnores: ['assets/session-*.js', 'assets/sentry-*.js', 'og.jpg'],
         navigateFallback: 'index.html',
         // The app lives only at / (dev flags like ?mode=text included). Every other page is its own document,

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 
 import { t } from '../strings';
-import { isRtl, wrapText } from './wrap';
+import type { WrappedLine } from './wrap';
+import { hasArabic, hasArabicDiacritics, wrapLines } from './wrap';
 
-/** Fraunces first; the rest cover scripts it lacks (Arabic, Hebrew, CJK, Thai) on common systems. */
+/** Fraunces for Latin, Noto Naskh Arabic for Arabic (both self-hosted); the rest cover other scripts. */
 export const CARD_FONT =
-  '"Fraunces", "Noto Serif", "Noto Naskh Arabic", "Noto Serif Hebrew", "Noto Serif CJK SC", "Noto Serif Thai", "Hiragino Mincho ProN", "Songti SC", "Times New Roman", Georgia, serif';
+  '"Fraunces", "Noto Naskh Arabic", "Noto Serif", "Noto Serif Hebrew", "Noto Serif CJK SC", "Noto Serif Thai", "Hiragino Mincho ProN", "Songti SC", "Times New Roman", Georgia, serif';
 export const LABEL_FONT = '"IBM Plex Mono", ui-monospace, monospace';
 
 const PAPER = '#f4ecd8';
@@ -25,10 +26,14 @@ export function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture;
 }
 
-/** Waits for web fonts so canvas text never falls back to a default face. */
+/** Waits for web fonts (including the Arabic subset) so canvas text never falls back to a default face. */
 export async function loadFonts(): Promise<void> {
   try {
-    await Promise.all([document.fonts.load(`600 64px ${CARD_FONT}`), document.fonts.load(`500 32px ${LABEL_FONT}`)]);
+    await Promise.all([
+      document.fonts.load(`600 64px ${CARD_FONT}`),
+      document.fonts.load(`600 64px ${CARD_FONT}`, 'أ'),
+      document.fonts.load(`500 32px ${LABEL_FONT}`),
+    ]);
     await document.fonts.ready;
   } catch (error) {
     console.error('Font loading failed, using fallbacks', error);
@@ -40,6 +45,9 @@ export type CardSide = 'front' | 'back';
 const CARD_W = 1024;
 const CARD_H = 640;
 const PADDING = 88;
+const MAX_FONT_SIZE = 104;
+const MIN_WORD_FONT_SIZE = 24;
+const MIN_FALLBACK_FONT_SIZE = 20;
 
 const paperCache = new Map<CardSide, HTMLCanvasElement>();
 
@@ -92,24 +100,75 @@ export function drawCardFace(text: string, side: CardSide, boxLabel: string): TH
   return canvasTexture(canvas);
 }
 
+interface FittedBlock {
+  size: number;
+  lines: WrappedLine[];
+}
+
 function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, height: number): void {
-  let size = 104;
-  let lines: string[] = [];
-  const measure = (line: string) => ctx.measureText(line).width;
-  for (; size >= 26; size -= 4) {
-    ctx.font = `600 ${size}px ${CARD_FONT}`;
-    lines = wrapText(text, width, measure);
-    const fitsWidth = lines.every((line) => ctx.measureText(line).width <= width);
-    if (fitsWidth && lines.length * size * 1.25 <= height) break;
-  }
-  const lineHeight = size * 1.25;
-  const blockTop = y + (height - lines.length * lineHeight) / 2;
-  ctx.fillStyle = INK;
+  const arabic = hasArabic(text);
+  // Arabic glyphs and stacked diacritics (tashkeel) need taller lines than Latin to avoid collisions.
+  const lineRatio = hasArabicDiacritics(text) ? 1.65 : arabic ? 1.55 : 1.25;
+  if (arabic && 'lang' in ctx) (ctx as CanvasRenderingContext2D & { lang?: string }).lang = 'ar';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  // Bidi ordering inside each line follows the card's own direction (Arabic, Hebrew).
-  ctx.direction = isRtl(text) ? 'rtl' : 'ltr';
-  for (const [index, line] of lines.entries()) ctx.fillText(line, x + width / 2, blockTop + lineHeight * (index + 0.5));
+
+  const measureLine = (line: string, rtl: boolean): TextMetrics => {
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    return ctx.measureText(line);
+  };
+  const measureWidth = (line: string, rtl: boolean): number => measureLine(line, rtl).width;
+
+  const tryFit = (minSize: number, splitLongWords: boolean): FittedBlock | null => {
+    for (let size = MAX_FONT_SIZE; size >= minSize; size -= 4) {
+      ctx.font = `600 ${size}px ${CARD_FONT}`;
+      const lines = wrapLines(text, width, measureWidth, { splitLongWords });
+      if (!lines.every((line) => measureWidth(line.text, line.rtl) <= width)) continue;
+      const lineHeight = size * lineRatio;
+      const first = lines[0];
+      const last = lines[lines.length - 1];
+      const topAscent = first?.text ? measureLine(first.text, first.rtl).actualBoundingBoxAscent : 0;
+      const bottomDescent = last?.text ? measureLine(last.text, last.rtl).actualBoundingBoxDescent : 0;
+      const boxHeight = lines.length * lineHeight;
+      const inkHeight = lines.length > 0 && (topAscent > 0 || bottomDescent > 0) ? (lines.length - 1) * lineHeight + topAscent + bottomDescent : boxHeight;
+      if (Math.max(boxHeight, inkHeight) <= height) return { size, lines };
+    }
+    return null;
+  };
+
+  // Shrink before splitting words so cursive Arabic words stay connected instead of breaking mid-word.
+  let fitted = tryFit(MIN_WORD_FONT_SIZE, false) ?? tryFit(MIN_FALLBACK_FONT_SIZE, true);
+  if (!fitted) {
+    ctx.font = `600 ${MIN_FALLBACK_FONT_SIZE}px ${CARD_FONT}`;
+    fitted = { size: MIN_FALLBACK_FONT_SIZE, lines: wrapLines(text, width, measureWidth, { splitLongWords: true }) };
+  }
+
+  ctx.font = `600 ${fitted.size}px ${CARD_FONT}`;
+  const lineHeight = fitted.size * lineRatio;
+  let blockTop = y + (height - fitted.lines.length * lineHeight) / 2;
+
+  // Keep tall ascenders / tashkeel clear of the top rule and deep descenders clear of the bottom edge.
+  const first = fitted.lines[0];
+  const last = fitted.lines[fitted.lines.length - 1];
+  const firstAscent = first?.text ? measureLine(first.text, first.rtl).actualBoundingBoxAscent : 0;
+  const lastDescent = last?.text ? measureLine(last.text, last.rtl).actualBoundingBoxDescent : 0;
+  if (firstAscent > 0) {
+    const topOverflow = y - (blockTop + lineHeight * 0.5 - firstAscent);
+    if (topOverflow > 0) blockTop += topOverflow;
+  }
+  if (lastDescent > 0) {
+    const bottomOverflow = blockTop + lineHeight * (fitted.lines.length - 0.5) + lastDescent - (y + height);
+    if (bottomOverflow > 0) {
+      const maxShift = firstAscent > 0 ? Math.max(0, blockTop + lineHeight * 0.5 - firstAscent - y) : bottomOverflow;
+      blockTop -= Math.min(bottomOverflow, maxShift);
+    }
+  }
+
+  ctx.fillStyle = INK;
+  for (const [index, line] of fitted.lines.entries()) {
+    ctx.direction = line.rtl ? 'rtl' : 'ltr';
+    ctx.fillText(line.text, x + width / 2, blockTop + lineHeight * (index + 0.5));
+  }
 }
 
 function paperNoise(ctx: CanvasRenderingContext2D, width: number, height: number): void {

@@ -62,4 +62,37 @@ describe('parseImport', () => {
       { front: 'dos', back: 'two' },
     ]);
   });
+
+  it('reads Arabic JSON with tashkeel, Arabic keys and surrounding directional marks', () => {
+    const fenced = `\u200Fإليك البطاقات:\n\`\`\`json\n{"المجموعة": "النحو العربي", "البطاقات": [{"السؤال": "ما الفاعل؟", "الإجابة": "اسْمٌ مَرْفُوعٌ يَدُلُّ عَلَى مَنْ فَعَلَ الفِعْلَ"}]}\n\`\`\`\u200F`;
+    expect(parseImport(fenced)).toEqual({
+      deckName: 'النحو العربي',
+      cards: [{ front: 'ما الفاعل؟', back: 'اسْمٌ مَرْفُوعٌ يَدُلُّ عَلَى مَنْ فَعَلَ الفِعْلَ' }],
+      skipped: 0,
+      tooLong: 0,
+    });
+  });
+
+  it('reads Arabic CSV and Anki TSV with Arabic headers and Arabic commas inside cells', () => {
+    const csv = '\uFEFFالسؤال,الإجابة\n"ما هي أركان الجملة الاسمية، وكيف تُعرب؟","المبتدأ والخبر، وكلاهما مرفوع"\n';
+    expect(parseImport(csv)).toEqual({
+      cards: [{ front: 'ما هي أركان الجملة الاسمية، وكيف تُعرب؟', back: 'المبتدأ والخبر، وكلاهما مرفوع' }],
+      skipped: 0,
+      tooLong: 0,
+    });
+
+    const anki = '#separator:tab\n#html:false\nكِتَابٌ\tbook\nمَدْرَسَةٌ\tschool\n';
+    expect(parseImport(anki).cards).toEqual([
+      { front: 'كِتَابٌ', back: 'book' },
+      { front: 'مَدْرَسَةٌ', back: 'school' },
+    ]);
+  });
+
+  it('normalizes Arabic combining marks to NFC', () => {
+    // Fatha before shadda (non-canonical order) normalizes to shadda before fatha (NFC).
+    const nonCanonical = 'س\u064E\u0651';
+    const canonical = nonCanonical.normalize('NFC');
+    const result = parseImport(JSON.stringify([{ front: nonCanonical, back: 'seen' }]));
+    expect(result.cards[0]?.front).toBe(canonical);
+  });
 });

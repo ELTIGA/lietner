@@ -6,11 +6,12 @@ import { boxCounts, isDue } from '../domain/leitner';
 import type { Card, Deck } from '../domain/types';
 import { MASTERED } from '../domain/types';
 import type { AnimationSpeed, CardView, DeskView } from '../scene/views';
+import { hasArabic, isRtl } from '../scene/wrap';
 import { t } from '../strings';
 import { Account } from './account';
 import { DeckEditor } from './deckEditor';
 import { promptDialog } from './dialog';
-import { anyDialogOpen, h, isTyping, kbd } from './dom';
+import { anyDialogOpen, h, isTyping, kbd, shortcutKey, syncArabicLang } from './dom';
 import { attachSwipe } from './gestures';
 import { isIosSafari } from './pwa';
 import { ReviewSession } from './review';
@@ -244,15 +245,20 @@ export class App {
 
   private renderTopbar(): void {
     const reviewing = !!this.session;
+    const activeName = this.deck?.name ?? '';
     const select = h(
       'select',
       {
         class: 'deck-select',
         'aria-label': t.topbar.deck,
+        dir: isRtl(activeName) ? 'rtl' : 'ltr',
+        lang: hasArabic(activeName) ? 'ar' : undefined,
         disabled: reviewing,
         onchange: (event: Event) => void this.selectDeck(this.decks.find((deck) => deck.id === (event.target as HTMLSelectElement).value) ?? null),
       },
-      ...this.decks.map((deck) => h('option', { value: deck.id, selected: deck.id === this.deck?.id }, deck.name)),
+      ...this.decks.map((deck) =>
+        h('option', { value: deck.id, selected: deck.id === this.deck?.id, dir: 'auto', lang: hasArabic(deck.name) ? 'ar' : undefined }, deck.name),
+      ),
     );
 
     const actions: Array<[string, () => void, HTMLElement?]> = [];
@@ -342,7 +348,7 @@ export class App {
       h(
         'section',
         { class: 'home-panel' },
-        h('p', { class: 'eyebrow' }, this.deck.name),
+        h('p', { class: 'eyebrow', dir: 'auto', lang: hasArabic(this.deck.name) ? 'ar' : undefined }, this.deck.name),
         h('h1', { class: 'home-status', 'aria-live': 'polite' }, status),
         h('p', { class: 'home-meta' }, t.home.meta(total, counts[MASTERED])),
         due > 0 && h('button', { class: 'btn primary large', onclick: () => this.startReview() }, t.home.startReview, kbd('↵')),
@@ -352,7 +358,14 @@ export class App {
   }
 
   private welcomePanel(): HTMLElement {
-    const name = h('input', { class: 'field', placeholder: t.welcome.deckNamePlaceholder, 'aria-label': t.welcome.deckNameLabel, maxLength: 80, dir: 'auto' });
+    const name = h('input', {
+      class: 'field',
+      placeholder: t.welcome.deckNamePlaceholder,
+      'aria-label': t.welcome.deckNameLabel,
+      maxLength: 80,
+      dir: 'auto',
+      oninput: () => syncArabicLang(name, name.value),
+    });
     const create = (event: Event) => {
       event.preventDefault();
       void this.createDeck(name.value || t.welcome.defaultDeckName).then((created) => created && this.focusHome());
@@ -412,7 +425,7 @@ export class App {
       if ((event.target as HTMLElement | null)?.closest?.('button, a, summary')) return;
       event.preventDefault();
       this.startReview();
-    } else if (event.key.toLowerCase() === 'e') {
+    } else if (shortcutKey(event) === 'e') {
       event.preventDefault();
       this.openEditor();
     }
