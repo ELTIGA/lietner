@@ -340,8 +340,11 @@ kbd {
   bottom: 32px;
   width: min(420px, calc(100vw - 64px));
   padding: 26px 28px 24px;
-  background: var(--paper) repeating-linear-gradient(to bottom, transparent 0 31px, rgba(92, 128, 168, 0.18) 31px 32px);
-  background-position: 0 58px;
+  /* Blank header above the red line, then ruled lines on the same 32px pitch starting at it. */
+  background:
+    linear-gradient(var(--paper), var(--paper)) 0 0 / 100% 48px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 31px, rgba(92, 128, 168, 0.18) 31px 32px) 0 15px,
+    var(--paper);
   color: var(--ink);
   border-radius: 3px;
   box-shadow: var(--shadow);

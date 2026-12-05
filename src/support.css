@@ -101,8 +101,11 @@ main {
 .sheet {
   position: relative;
   padding: 40px clamp(20px, 6vw, 56px) 44px;
-  background: var(--paper) repeating-linear-gradient(to bottom, transparent 0 31px, rgba(92, 128, 168, 0.18) 31px 32px);
-  background-position: 0 90px;
+  /* Blank header above the red line, then ruled lines on the same 32px pitch starting at it. */
+  background:
+    linear-gradient(var(--paper), var(--paper)) 0 0 / 100% 72px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 31px, rgba(92, 128, 168, 0.18) 31px 32px) 0 39px,
+    var(--paper);
   color: var(--ink);
   border-radius: 3px;
   box-shadow: var(--shadow);
