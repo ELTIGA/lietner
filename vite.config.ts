@@ -38,14 +38,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Everything a guest needs offline, including the Latin and Arabic font files. Other font subsets
-        // and the sign-in SDK chunk are cached the first time they're used.
+        // Everything a guest needs offline, including the Latin and Arabic font files and the 1K desk wood.
+        // Other font subsets, the 2K desk wood and the sign-in SDK chunk are cached the first time they're used.
         globPatterns: [
           '**/*.{html,css,svg,png,ico}',
           'assets/*.js',
           'assets/*-latin-[0-9]*.woff2',
           'assets/*-latin-ext-*.woff2',
           'assets/*-arabic-[0-9]*.woff2',
+          'assets/dark-wood-1k-*.webp',
         ],
         globIgnores: ['assets/session-*.js', 'assets/sentry-*.js', 'og.jpg'],
         navigateFallback: 'index.html',
@@ -55,7 +56,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/.+\.(?:js|woff2?)$/,
+            urlPattern: /\/assets\/.+\.(?:js|woff2?|webp)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'lietner-assets', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 } },
           },

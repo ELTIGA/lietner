@@ -19,6 +19,10 @@ export function setMaxAnisotropy(value: number): void {
   maxAnisotropy = value;
 }
 
+export function maxTextureAnisotropy(): number {
+  return maxAnisotropy;
+}
+
 export function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -206,7 +210,7 @@ export function drawBoxLabel(canvas: HTMLCanvasElement, title: string, count: nu
   ctx.fillText(String(count), width - 28, height / 2 + 2);
 }
 
-/** Procedural walnut grain for the desk top. */
+/** Procedural walnut grain: the desk top's placeholder until the photo-scanned wood loads (see wood.ts). */
 export function woodTexture(): THREE.CanvasTexture {
   const size = 1024;
   const length = 2048;

@@ -4,8 +4,13 @@ import type { Box } from '../domain/types';
 import { MASTERED } from '../domain/types';
 import { canvasTexture, drawBoxLabel, woodTexture } from './textures';
 import type { DeskView, LayoutMode } from './views';
+import type { WoodMaps } from './wood';
+import { loadWood, worldScaleUVs } from './wood';
 
 export const CARD_SIZE = { width: 1.3, height: 0.8, depth: 0.012 } as const;
+
+/** Linear multiplier on the scanned wood, a saturated red mahogany, pulling it back to the room's dark walnut. */
+const DESK_WOOD_TINT = new THREE.Color(0.55, 1, 1.1);
 
 const BOX = { width: 1.5, depth: 1.25, height: 0.5, frontHeight: 0.32, wall: 0.05 } as const;
 const SPACING = 1.7;
@@ -39,11 +44,16 @@ export class Desk implements DeskView {
   private readonly views = new Map<Box, BoxView>();
   private readonly cardGeometry = new THREE.BoxGeometry(CARD_SIZE.width, CARD_SIZE.height, CARD_SIZE.depth);
   private readonly stackMaterial = new THREE.MeshStandardMaterial({ color: '#efe5cc', roughness: 0.9 });
+  private readonly deskMaterial = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0.05 });
   private highlighted: Box | null = null;
 
   constructor() {
     this.root.add(this.buildDesk());
     for (let box = 1; box <= MASTERED; box++) this.buildBox(box as Box);
+    // The procedural grain paints the first frame; the photo-scanned wood replaces it once loaded.
+    void loadWood().then((maps) => {
+      if (maps) this.applyWood(maps);
+    });
   }
 
   /** Objects that respond to hover picking, tagged with `userData.box`. */
@@ -96,8 +106,18 @@ export class Desk implements DeskView {
     this.highlighted = box;
   }
 
+  private applyWood({ map, normalMap, roughnessMap }: WoodMaps): void {
+    const material = this.deskMaterial;
+    material.map?.dispose();
+    Object.assign(material, { map, normalMap, roughnessMap, roughness: 1 });
+    material.color.copy(DESK_WOOD_TINT);
+    // New texture slots change the shader, so it must recompile.
+    material.needsUpdate = true;
+    this.onInvalidate();
+  }
+
   private buildDesk(): THREE.Object3D {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 16), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0.05 }));
+    const top = new THREE.Mesh(worldScaleUVs(new THREE.BoxGeometry(14, 0.3, 16)), this.deskMaterial);
     top.position.set(0, -0.15, 1.8);
     top.receiveShadow = true;
     return top;
