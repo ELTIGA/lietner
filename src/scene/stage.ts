@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { smoothShadowEdges } from './softShadows';
 import { setMaxAnisotropy } from './textures';
 import type { LayoutMode } from './views';
 
@@ -70,6 +71,7 @@ export class Stage {
   private frameSamples: number[] = [];
 
   constructor(private readonly host: HTMLElement) {
+    smoothShadowEdges();
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     const phone = isPhone();
     this.pixelRatio = Math.min(window.devicePixelRatio, phone ? 1.5 : 2);
