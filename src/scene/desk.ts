@@ -2,10 +2,10 @@ import * as THREE from 'three';
 
 import type { Box } from '../domain/types';
 import { MASTERED } from '../domain/types';
-import { canvasTexture, drawBoxLabel, woodTexture } from './textures';
+import { canvasTexture, drawBoxLabel, maxTextureAnisotropy, woodTexture } from './textures';
 import type { DeskView, LayoutMode } from './views';
 import type { WoodMaps } from './wood';
-import { loadWood, worldScaleUVs } from './wood';
+import { loadWood, wantsHighResWood, worldScaleUVs } from './wood';
 
 export const CARD_SIZE = { width: 1.3, height: 0.8, depth: 0.012 } as const;
 
@@ -47,13 +47,26 @@ export class Desk implements DeskView {
   private readonly deskMaterial = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0.05 });
   private highlighted: Box | null = null;
 
-  constructor() {
+  /** Settles once the photo-scanned wood is on the desk, or its load failed and the procedural grain stays. */
+  readonly woodReady: Promise<void>;
+
+  /** `wood` is the 1K set, requested at boot so it loads alongside the database and fonts. */
+  constructor(wood: Promise<WoodMaps>) {
     this.root.add(this.buildDesk());
     for (let box = 1; box <= MASTERED; box++) this.buildBox(box as Box);
-    // The procedural grain paints the first frame; the photo-scanned wood replaces it once loaded.
-    void loadWood().then((maps) => {
-      if (maps) this.applyWood(maps);
-    });
+    this.woodReady = wood.then(
+      (maps) => this.applyWood(maps),
+      (error: unknown) => console.warn('Desk wood failed to load; keeping the procedural grain', error),
+    );
+    // The same image, sharper: swapping it in after the first paint isn't visible as a change.
+    if (wantsHighResWood()) {
+      void this.woodReady
+        .then(() => loadWood('2k'))
+        .then(
+          (maps) => this.applyWood(maps),
+          (error: unknown) => console.warn('2K desk wood failed to load; keeping 1K', error),
+        );
+    }
   }
 
   /** Objects that respond to hover picking, tagged with `userData.box`. */
@@ -108,7 +121,8 @@ export class Desk implements DeskView {
 
   private applyWood({ map, normalMap, roughnessMap }: WoodMaps): void {
     const material = this.deskMaterial;
-    material.map?.dispose();
+    for (const old of [material.map, material.normalMap, material.roughnessMap]) old?.dispose();
+    for (const texture of [map, normalMap, roughnessMap]) texture.anisotropy = maxTextureAnisotropy();
     Object.assign(material, { map, normalMap, roughnessMap, roughness: 1 });
     material.color.copy(DESK_WOOD_TINT);
     // New texture slots change the shader, so it must recompile.

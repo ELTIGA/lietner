@@ -83,6 +83,22 @@ body {
   display: block;
 }
 
+/* The 3D desk fades in once its wood has loaded (see revealWhenDressed in main.ts). */
+#scene canvas {
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+
+#scene.ready canvas {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #scene canvas {
+    transition: none;
+  }
+}
+
 /* Taps and swipes on the card are handled in script; don't let the browser pan or zoom. */
 #scene {
   touch-action: none;

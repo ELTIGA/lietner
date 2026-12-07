@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-import { maxTextureAnisotropy } from './textures';
 import color1k from './textures/dark-wood-1k-color.webp?url';
 import normal1k from './textures/dark-wood-1k-normal.webp?url';
 import roughness1k from './textures/dark-wood-1k-roughness.webp?url';
@@ -25,23 +24,14 @@ const SETS = {
   '2k': { color: color2k, normal: normal2k, roughness: roughness2k },
 } as const;
 
-/**
- * Loads the wood maps: 2K on large mouse-driven screens, 1K on phones. The 1K set is precached by the
- * service worker, so it is also the fallback when the 2K set can't be fetched offline. Null when neither loads.
- */
-export async function loadWood(): Promise<WoodMaps | null> {
-  const large = window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
-  for (const size of large ? (['2k', '1k'] as const) : (['1k'] as const)) {
-    try {
-      return await loadSet(SETS[size]);
-    } catch (error) {
-      console.warn(`Desk wood (${size}) failed to load`, error);
-    }
-  }
-  return null;
-}
+export type WoodSize = keyof typeof SETS;
 
-async function loadSet(urls: (typeof SETS)[keyof typeof SETS]): Promise<WoodMaps> {
+/**
+ * Loads one set of wood maps. The 1K set is precached by the service worker, so it loads fast (and offline)
+ * and paints the first frame; large screens then upgrade to 2K (see `wantsHighResWood`).
+ */
+export async function loadWood(size: WoodSize): Promise<WoodMaps> {
+  const urls = SETS[size];
   const loader = new THREE.TextureLoader();
   const [map, normalMap, roughnessMap] = await Promise.all([loader.loadAsync(urls.color), loader.loadAsync(urls.normal), loader.loadAsync(urls.roughness)]);
   // Only the colour map holds sRGB colour; normal and roughness are linear data.
@@ -49,9 +39,13 @@ async function loadSet(urls: (typeof SETS)[keyof typeof SETS]): Promise<WoodMaps
   for (const texture of [map, normalMap, roughnessMap]) {
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = maxTextureAnisotropy();
   }
   return { map, normalMap, roughnessMap };
+}
+
+/** Large mouse-driven screens show the desk big enough for the 2K set to matter. */
+export function wantsHighResWood(): boolean {
+  return window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
 }
 
 /**

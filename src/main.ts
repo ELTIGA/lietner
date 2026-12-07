@@ -20,6 +20,8 @@ import { Desk } from './scene/desk';
 import { Stage } from './scene/stage';
 import { loadFonts } from './scene/textures';
 import type { CardView, DeskView } from './scene/views';
+import type { WoodMaps } from './scene/wood';
+import { loadWood } from './scene/wood';
 import { t } from './strings';
 import { startTelemetry } from './telemetry';
 import { App } from './ui/app';
@@ -34,7 +36,7 @@ interface Scene {
 }
 
 /** The 3D desk, or null when WebGL is unavailable. */
-function startWebGl(host: HTMLElement): Scene | null {
+function startWebGl(host: HTMLElement, wood: Promise<WoodMaps>): Scene | null {
   let stage: Stage;
   try {
     stage = new Stage(host);
@@ -42,8 +44,9 @@ function startWebGl(host: HTMLElement): Scene | null {
     console.warn('WebGL unavailable, using text mode', error);
     return null;
   }
-  const desk = new Desk();
+  const desk = new Desk(wood);
   desk.onInvalidate = stage.requestRender;
+  revealWhenDressed(host, desk.woodReady);
   stage.scene.add(desk.root);
   const actor = new CardActor(desk, stage.camera, stage.requestRender);
   stage.scene.add(actor.holder);
@@ -63,6 +66,18 @@ function startWebGl(host: HTMLElement): Scene | null {
     desk.setHighlight((node?.userData.box as 1 | undefined) ?? null);
   });
   return { desk, actor, debug: { stage, desk, actor } };
+}
+
+/**
+ * Keeps the 3D scene hidden until the desk wears its real wood, then fades it in, so the procedural
+ * placeholder never flashes first. A slow network gets the placeholder after a few seconds instead.
+ */
+function revealWhenDressed(host: HTMLElement, woodReady: Promise<void>): void {
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, WOOD_WAIT_MS));
+  void Promise.race([woodReady, timeout]).then(() => {
+    // Two frames: the first renders (and compiles) the wood material, the second starts the fade.
+    requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('ready')));
+  });
 }
 
 function startTextMode(host: HTMLElement): Scene {
@@ -86,7 +101,14 @@ function trackInputMode(): void {
   window.addEventListener('keydown', onKey);
 }
 
+/** How long the scene stays hidden waiting for the desk wood before showing the procedural placeholder. */
+const WOOD_WAIT_MS = 3000;
+
 async function boot(): Promise<void> {
+  // Requested first so the (precached) desk wood loads alongside the database and fonts.
+  const wood = loadWood('1k');
+  // Text mode never consumes it; don't report that as an unhandled rejection.
+  wood.catch(() => {});
   if (import.meta.env.DEV) {
     // Dev-only clock shift for testing schedules: ?today=+3
     const offset = Number(new URLSearchParams(location.search).get('today'));
@@ -113,7 +135,7 @@ async function boot(): Promise<void> {
   const host = document.getElementById('scene')!;
   // `?mode=text` forces the text mode that browsers without WebGL get.
   const forceText = new URLSearchParams(location.search).get('mode') === 'text';
-  const { desk, actor, debug } = (!forceText && startWebGl(host)) || startTextMode(host);
+  const { desk, actor, debug } = (!forceText && startWebGl(host, wood)) || startTextMode(host);
   const app = new App(document.getElementById('app')!, { db, repo: new Repo(db), desk, actor, scene: host, sampleCsv });
   await app.start();
   setupServiceWorker(app);
