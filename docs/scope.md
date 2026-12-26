@@ -12,7 +12,7 @@ A free, MIT-licensed flashcard app built on the Leitner system, live at https://
 
 ## Who it's for
 
-Students aged 13 and up studying on their own, mostly on phones: high school, university and self-learners. Anyone of any age can use every feature except sync as a guest, with no account.
+Students aged 13 and up studying on their own, mostly on phones: high school, university and self-learners. Anyone can study as a guest and keep their cards on this device.
 
 ## Why
 
@@ -37,8 +37,8 @@ Classic Leitner, unchanged:
 
 ## Accounts
 
-- Accounts are optional. Sign in with Google or with a 6-digit code sent by email.
-- An account exists only to sync your own decks and progress. Nothing is shared or public.
+- Accounts are optional. Sign in with Google, an email code or a previously registered passkey.
+- An account saves your cards and progress online and syncs them across devices. Nothing is shared or public.
 - Accounts require age 13+, or the local digital-consent age where that is higher (up to 16 in parts of the EU).
 
 ## Goals

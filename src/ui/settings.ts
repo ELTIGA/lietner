@@ -1,3 +1,4 @@
+import { passkeysEnabled } from '../auth/config';
 import type { Backup } from '../data/backup';
 import { exportBackup, importBackup, parseBackup } from '../data/backup';
 import type { Database } from '../data/db';
@@ -9,6 +10,7 @@ import type { App } from './app';
 import { confirmDialog } from './dialog';
 import { downloadText, h, kbd } from './dom';
 import { icon } from './icons';
+import { managePasskeys } from './passkeys';
 
 const THEMES: Array<[ThemeChoice, string]> = [
   ['device', t.settings.themeDevice],
@@ -80,6 +82,10 @@ export class SettingsDialog {
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => void account.signIn() }, t.account.signIn)),
       ];
     }
+    const passkeys = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => void managePasskeys(account) }, icon('key'), t.account.passkeys);
+    void passkeysEnabled().then((enabled) => {
+      passkeys.hidden = !enabled;
+    });
     const status = account.refusedCount ? t.sync.refused(account.refusedCount) : t.sync[account.status ?? 'syncing'];
     return [
       h('h3', {}, t.account.section),
@@ -88,6 +94,7 @@ export class SettingsDialog {
       h(
         'div',
         { class: 'row' },
+        passkeys,
         h('button', { class: 'btn', type: 'button', onclick: () => void account.signOut() }, t.account.signOut),
         h('button', { class: 'btn danger-btn', type: 'button', onclick: () => void account.deleteAccount() }, t.account.deleteAccount),
       ),

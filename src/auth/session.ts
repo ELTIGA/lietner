@@ -8,6 +8,7 @@ import { createClient, isAuthApiError, isAuthRetryableFetchError } from '@supaba
 import type { Remote } from '../sync/remote';
 import { SupabaseRemote } from '../sync/supabaseRemote';
 import { AUTH_STORAGE_KEY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, storedSessionUser } from './config';
+import { rememberGoogleRedirect } from './oauth';
 
 export interface SessionUser {
   id: string;
@@ -28,13 +29,33 @@ export class SignInFailure extends Error {
 
 let client: SupabaseClient | null = null;
 
+// Supabase accepts a signal for the browser passkey prompt, but not the surrounding
+// verification requests. Abort those as well so a cancelled attempt cannot save a late session.
+let signInSignal: AbortSignal | undefined;
+
+export async function duringSignIn(signal: AbortSignal, run: () => Promise<SessionUser> | Promise<void>) {
+  signInSignal = signal;
+  try {
+    return await run();
+  } finally {
+    signInSignal = undefined;
+  }
+}
+
 function supabase(): SupabaseClient {
   client ??= createClient(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!, {
+    global: {
+      fetch: (input, init) => {
+        if (!signInSignal || !String(input).includes('/auth/v1/')) return fetch(input, init);
+        return fetch(input, { ...init, signal: signInSignal });
+      },
+    },
     auth: {
       storageKey: AUTH_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
-      // No redirect flows: codes and Google ID tokens only.
+      flowType: 'pkce',
+      // Account.restore consumes redirects explicitly so guest decks go through the merge prompt.
       detectSessionInUrl: false,
     },
   });
@@ -93,6 +114,46 @@ export async function signInWithGoogle(idToken: string, rawNonce: string): Promi
   const { data, error } = await supabase().auth.signInWithIdToken({ provider: 'google', token: idToken, nonce: rawNonce });
   if (error || !data.user) throw problemFor(error, false);
   return { id: data.user.id, email: data.user.email ?? '' };
+}
+
+/** The Google client secret lives in Supabase. Only a short-lived code returns to this origin. */
+export async function redirectToGoogle(): Promise<void> {
+  const { data, error } = await supabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${location.origin}/`, skipBrowserRedirect: true },
+  });
+  if (error || !data.url) throw problemFor(error, false);
+  signInSignal?.throwIfAborted();
+  rememberGoogleRedirect();
+  location.assign(data.url);
+}
+
+export async function finishGoogleRedirect(code: string): Promise<SessionUser> {
+  const { data, error } = await supabase().auth.exchangeCodeForSession(code);
+  if (error || !data.user || !data.session) throw problemFor(error, false);
+  return { id: data.user.id, email: data.user.email ?? '' };
+}
+
+export async function signInWithPasskey(): Promise<SessionUser> {
+  const { data, error } = await supabase().auth.signInWithPasskey({ options: { signal: signInSignal } });
+  if (error || !data?.user || !data.session) throw error ?? new Error('Missing passkey session');
+  return { id: data.user.id, email: data.user.email ?? '' };
+}
+
+export async function registerPasskey(): Promise<void> {
+  const { error } = await supabase().auth.registerPasskey();
+  if (error) throw error;
+}
+
+export async function listPasskeys() {
+  const { data, error } = await supabase().auth.passkey.list();
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function removePasskey(passkeyId: string): Promise<void> {
+  const { error } = await supabase().auth.passkey.delete({ passkeyId });
+  if (error) throw error;
 }
 
 /** True if the account already holds live decks (for the one-time merge prompt). */

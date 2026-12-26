@@ -20,6 +20,8 @@ export interface DialogSpec<T> {
   actions?: Array<DialogAction<T>>;
   /** Value for Escape, backdrop click or the close button. */
   cancelValue: T;
+  /** Keep the dialog open while a sign-in request is creating a session. */
+  canCancel?: () => boolean;
   className?: string;
 }
 
@@ -44,12 +46,15 @@ export function openDialog<T>(spec: DialogSpec<T>): Promise<T> {
       resolve(value);
     };
 
+    const cancel = () => {
+      if (spec.canCancel?.() !== false) close(spec.cancelValue);
+    };
     dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
-      close(spec.cancelValue);
+      cancel();
     });
     dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) close(spec.cancelValue);
+      if (event.target === dialog) cancel();
     });
 
     const actions = spec.actions?.map((action) =>
@@ -64,7 +69,7 @@ export function openDialog<T>(spec: DialogSpec<T>): Promise<T> {
           'div',
           { class: 'drawer-head' },
           h('h2', {}, spec.title),
-          h('button', { class: 'btn icon', type: 'button', 'aria-label': t.dialog.cancel, onclick: () => close(spec.cancelValue) }, icon('close')),
+          h('button', { class: 'btn icon', type: 'button', 'aria-label': t.dialog.cancel, onclick: cancel }, icon('close')),
         ),
         ...(spec.body?.(close) ?? []),
         actions?.length ? h('div', { class: 'dialog-actions' }, ...actions) : null,

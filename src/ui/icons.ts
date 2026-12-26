@@ -1,5 +1,6 @@
 /** Line icons drawn on a 24-unit grid. Decorative: the button around one carries the name. */
 const PATHS = {
+  key: '<circle cx="8" cy="15" r="5"/><path d="m12 12 9-9m-5 5 3 3m-1-5 3 3"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   more: '<path d="M4 8h16M4 16h16"/>',
   settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',

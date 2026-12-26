@@ -22,7 +22,7 @@ flowchart LR
 | `src/domain` | Leitner scheduling and calendar-day math. Pure functions, no I/O. | nothing |
 | `src/data` | IndexedDB schema and migrations, the `Repo` used by the UI, CSV/JSON import, JSON backup, sign-out wipe | `domain` |
 | `src/sync` | `SyncEngine` (push/pull), `SyncScheduler` (when to sync), the `Remote` interface and its Supabase implementation | `data`, `domain` |
-| `src/auth` | Supabase session, email codes, Google ID-token sign-in | `sync` |
+| `src/auth` | Supabase session, email codes, Google OAuth, passkeys | `sync` |
 | `src/scene` | three.js stage, desk, boxes, the animated card, canvas-drawn card faces | `domain` |
 | `src/ui` | App controller, review session, editor, starter sheet, dialogs, settings, account | all of the above |
 | `src/telemetry` | Page views and crash reports, with card text scrubbed out | nothing |
@@ -111,9 +111,10 @@ There is no realtime connection and no polling. While the backend is unreachable
 ## Accounts (`src/auth`, `src/ui/account.ts`)
 
 - The Supabase SDK is loaded with `import()` only when sync is configured and either a session is stored or someone taps Sign in. Guests never download it.
-- There are two sign-in methods:
+- Available sign-in methods depend on the deployment.
   - **Email.** A 6-digit code (Supabase email OTP).
-  - **Google.** The ID-token flow: the hashed nonce goes to Google, the raw nonce to Supabase. Sign-in never redirects through the `*.supabase.co` URL.
+  - **Google.** Redirect mode uses Supabase OAuth with PKCE. Only the initiating tab exchanges the code, then the usual merge prompt runs. Existing popup deployments use Google ID tokens with a nonce.
+  - **Passkeys.** Confirmed users can register or remove credentials in Settings. Supabase Auth handles the WebAuthn challenge and verification. The app checks browser and server support before offering passkeys.
 - The signed-in state is read from the stored session without the SDK, so the app starts signed in even when offline.
 - **First sign-in.** If both the device and the account already hold decks, the app asks before merging them. The merge is a union by ID, and an untouched sample deck yields to the account's copy.
 - **Sign-out.** Unsynced changes are flushed first. If any are still unsynced, the app warns and offers an export. Then account data is wiped from the device, and other open tabs reload.

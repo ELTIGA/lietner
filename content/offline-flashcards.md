@@ -4,7 +4,7 @@ title: "Offline Flashcard App With No Account Needed"
 h1: "Flashcards that work offline, with no account"
 description: "Lietner is a free flashcard app that works offline and needs no account. How to install it on iPhone, Android, Windows and Mac, and where your cards live."
 published: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-26
 schema: Article
 faq:
   - q: "Does Lietner work without internet?"
@@ -16,12 +16,12 @@ faq:
   - q: "What happens to my cards if I clear my browser data?"
     a: "As a guest, your cards live only in your browser, so clearing site data deletes them. Export a backup from Settings now and then, or sign in so your decks are also kept in your account."
   - q: "Can I use Google sign-in in the installed iPhone app?"
-    a: "It can fail inside the installed app on iPhone. Use the 6-digit email code instead; Lietner shows that tip if Google sign-in fails there."
+    a: "It can fail inside the installed app on iPhone. Use a 6-digit email code or a passkey you’ve already added."
 ---
 
 ## Is there a flashcard app that works offline with no account?
 
-Yes. Lietner is a free flashcard app that runs in your browser, works fully offline after your first visit, and never asks you to sign up. Your decks stay on your device. You can install it to your home screen or desktop like an app, and turn on sync later if you want your cards on more than one device.
+Yes. Lietner is a free flashcard app that runs in your browser, works fully offline after your first visit, and never asks you to sign up. Your decks stay on your device. You can install it to your home screen or desktop like an app, and sign in later to save a copy of your cards online and sync them across devices.
 
 It uses [the Leitner system](/leitner-system): five boxes that bring back hard cards often and easy cards rarely.
 
@@ -77,7 +77,7 @@ Not always. The installed app may start with its own, separate storage. Apple sa
 
 ## What if I want my cards on more than one device?
 
-Sign in. It's optional, and it exists only to sync your own decks and progress between your devices; nothing is shared or public. You can sign in with Google or with a 6-digit code sent to your email. Accounts are for people aged 13 and over.
+Sign in to save your cards and progress to your account and sync them across devices. Your cards stay private. You can sign in with Google, an email code or a previously registered passkey. Accounts are for people aged 13 and over.
 
 Synced decks are stored in a database in the EU (Supabase, Dublin), as described in the [privacy policy](/privacy). Your grade history, the record of each "Knew it" or "Missed", stays on each device. Changes you make offline sync the next time you're online. Lietner keeps working on each device even if the sync server is unreachable.
 

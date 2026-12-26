@@ -4,7 +4,7 @@ title: "A Simple Anki Alternative: Lietner vs Anki"
 h1: "A simpler Anki alternative, with no setup"
 description: "Lietner is a free, simpler alternative to Anki: five Leitner boxes, two buttons, no settings. An honest comparison, and who should stay on Anki."
 published: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-26
 schema: Article
 faq:
   - q: "Is Lietner better than Anki?"
@@ -44,7 +44,7 @@ The reasons usually come down to three things.
 | Shared decks | None | Yes, through AnkiWeb |
 | Add-ons | None | Yes |
 | Offline | Yes, installable web app | Yes, native apps |
-| Account | Optional, only for sync | Optional AnkiWeb account for sync |
+| Account | Optional for online storage and sync | Optional AnkiWeb account for sync |
 | Open source | Yes (MIT) | Yes, Anki itself |
 
 Anki facts come from the [Anki website](https://apps.ankiweb.net/), the [Anki manual](https://docs.ankiweb.net/getting-started.html) and the [AnkiMobile App Store listing](https://apps.apple.com/us/app/ankimobile-flashcards/id373493387), all checked 19 October 2026.

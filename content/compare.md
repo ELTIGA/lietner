@@ -4,7 +4,7 @@ title: "Lietner vs Anki vs Quizlet vs Leitner Box Apps"
 h1: "Flashcard apps compared: Lietner, Anki, Quizlet and Leitner box apps"
 description: "A factual side-by-side of Lietner, Anki, Quizlet and typical Leitner box apps: price, ads, scheduling, offline use, accounts, card types and importing."
 published: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-26
 schema: Article
 faq:
   - q: "Which flashcard app is best?"
@@ -54,7 +54,7 @@ If the difference between boxes and algorithms is new to you, [the Leitner syste
 | | Lietner | Anki | Quizlet | Typical Leitner box apps |
 |---|---|---|---|---|
 | Offline | Yes: installable web app, works fully offline | Yes: native apps | Mobile apps only; listed as a subscription feature | Varies |
-| Account | Optional, only to sync | Optional AnkiWeb account to sync | Free account | Varies |
+| Account | Optional for online storage and sync | Optional AnkiWeb account to sync | Free account | Varies |
 | Platforms | Any modern browser: phone, tablet, computer | Windows, Mac, Linux, iPhone/iPad, Android, web | Web, iOS, Android | Varies |
 | Where cards live | Your device; EU database only if you sign in | Your device; AnkiWeb if you sync | Quizlet's servers | Varies |
 

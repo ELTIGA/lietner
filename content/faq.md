@@ -4,7 +4,7 @@ title: "Lietner FAQ: Free, Offline, No Account"
 h1: "Questions about Lietner"
 description: "Is Lietner free? Does it work offline? Do you need an account? Where are cards stored? Answers to common questions, including why it's spelled that way."
 published: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-26
 schema: FAQPage
 faq:
   - q: "Is Lietner free?"
@@ -12,13 +12,13 @@ faq:
   - q: "Why is it spelled Lietner?"
     a: "The study method is the Leitner system, named after Sebastian Leitner. The app is spelled Lietner. It started as a typo, and Ahmed, who made Lietner, decided to keep it. If you were searching for the Leitner system, you're in the right place."
   - q: "Do I need an account?"
-    a: "No. Open lietner.app and start studying as a guest; every feature except sync works without signing in. An account is only for syncing your own decks and progress between devices."
+    a: "No. You can study as a guest and keep your cards on this device. Sign in to save your cards and progress to your account and sync them across devices."
   - q: "Does Lietner work offline?"
     a: "Yes. After your first visit, Lietner keeps a copy of itself on your device and works with no connection. You can also install it to your home screen or desktop like an app. If you're signed in, changes made offline sync when you're back online."
   - q: "Where are my cards stored?"
     a: "As a guest, your decks and progress stay in your browser's storage (IndexedDB) on your device and are never sent to Lietner. If you sign in, your decks and cards are also stored in a database in the EU (Supabase, Dublin) so they can sync. Your grade history never leaves the device either way."
   - q: "How do I sign in?"
-    a: "With Google, or with a 6-digit code sent to your email. Accounts are for people aged 13 or older, or the minimum age for online services where you live if that's higher."
+    a: "Use Google or a 6-digit email code. Where supported, you can then add a passkey in Settings for future sign-ins. Accounts are for people aged 13 or older, or the minimum age for online services where you live if that's higher."
   - q: "Can I use Lietner on my phone and my laptop?"
     a: "Yes. The same desk works on phones, tablets and computers. Sign in on each device to keep your decks and progress in sync."
   - q: "How does Lietner schedule my cards?"
@@ -38,7 +38,7 @@ faq:
   - q: "How many cards can I have?"
     a: "Up to 5,000 cards across up to 100 decks."
   - q: "Can I share decks with friends or a class?"
-    a: "No. Nothing in Lietner is shared or public, and there are no classes or deck library. Your account exists only to sync your own decks. If a friend wants the same cards, the easiest way is to share the notes and the AI prompt so they can make their own deck."
+    a: "No. Nothing in Lietner is shared or public, and there are no classes or deck library. Your account saves your cards and progress privately. If a friend wants the same cards, the easiest way is to share the notes and the AI prompt so they can make their own deck."
   - q: "Are there reminders, streaks or stats?"
     a: "No. Lietner shows how many cards are due today and when the next review is, and keeps the rest out of your way."
   - q: "Does Lietner have keyboard shortcuts?"

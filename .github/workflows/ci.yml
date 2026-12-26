@@ -43,6 +43,8 @@ jobs:
       - run: npx supabase db lint
       - run: npx supabase test db
       - run: npm run test:integration
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:auth
 
   e2e:
     name: End-to-end (desktop Chrome, iPhone, iPad, no WebGL)

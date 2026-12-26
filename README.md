@@ -42,7 +42,7 @@ Free, open source, works offline, no account needed.
 
 ## What it is
 
-Five boxes climb a sunlit desk like stairs, each a little taller than the last. Each due card is held up in front of you while the desk falls out of focus. It flips to show the answer and files itself into the next box, or back into box 1 if you missed it. The same desk works on phones, tablets and desktops. Signing in is optional; it syncs your decks and progress between devices.
+Five boxes climb a sunlit desk like stairs, each a little taller than the last. Each due card is held up in front of you while the desk falls out of focus. It flips to show the answer and files itself into the next box, or back into box 1 if you missed it. The same desk works on phones, tablets and desktops. Sign in to save your cards and progress online and sync them across devices, or study as a guest.
 
 ## How the Leitner system works
 
@@ -65,8 +65,8 @@ Cards you know well come back rarely, and cards you struggle with come back ofte
 ## Privacy
 
 - **Guest mode** (no account) keeps everything in your browser's IndexedDB. Nothing about your cards leaves the device.
-- **Signing in** syncs your decks and progress to a database in the EU (Supabase, Ireland).
-  - Sign in with Google, or with a 6-digit code sent by email. Accounts are for ages 13+.
+- **Signing in** saves your cards and progress in an EU database (Supabase, Ireland) and syncs them across devices.
+  - Sign in with Google or a 6-digit email code. Add a passkey in Settings for future sign-ins. Accounts are for ages 13+.
   - Nothing is shared or public, and grade history never leaves the device.
 - **Telemetry** is limited to aggregate, cookieless page-view counts (Vercel Web Analytics) and crash reports with card text removed (Sentry, EU). There are no ads and no data sales.
 - **Your data stays yours.** Export everything as JSON, or delete your account from Settings, at any time.
@@ -121,7 +121,7 @@ cp .env.example .env.local  # paste the URL and key, then restart npm run dev
 
 - Email codes sent by the local stack appear in the local mail catcher at http://127.0.0.1:54324.
 - After editing `supabase/templates/magic_link.html`, run `npx supabase stop && npx supabase start`: the stack mounts the file at start, so it keeps serving the old copy until then.
-- Google sign-in needs a real OAuth client ID. It only works on `localhost:5173` and in production.
+- See [Google and passkey setup](docs/deployment.md#google-sign-in). Run `npm run test:auth` to exercise local email, passkeys and simulated Google redirects.
 - Without any `VITE_SUPABASE_*` variables, the app runs guest-only. Preview deploys run this way too.
 
 ### Dev helpers
@@ -139,7 +139,7 @@ cp .env.example .env.local  # paste the URL and key, then restart npm run dev
 src/domain     pure Leitner rules and calendar-day math
 src/data       IndexedDB schema, repo, CSV/JSON card import, JSON backup
 src/sync       sync engine and scheduler, Supabase remote
-src/auth       Supabase session, Google ID-token sign-in
+src/auth       Supabase sessions, email codes, Google and passkeys
 src/scene      three.js stage, desk, boxes, animated card, canvas card faces
 src/ui         DOM overlay: app controller, review, editor, dialogs, settings
 src/telemetry  analytics and crash reports with card text scrubbed

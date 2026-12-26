@@ -1,4 +1,5 @@
-import { hasStoredSession, storedSessionUser, syncAvailable } from '../auth/config';
+import { GOOGLE_OAUTH, hasStoredSession, storedSessionUser, syncAvailable } from '../auth/config';
+import { takeGoogleCallback } from '../auth/oauth';
 import type { SessionUser } from '../auth/session';
 import { wipeAccountData } from '../data/wipe';
 import { t } from '../strings';
@@ -17,6 +18,7 @@ type SessionModule = typeof import('../auth/session');
 /** Tells other open tabs to reload after this one wiped the account's data. */
 const CHANNEL = 'lietner';
 const WIPED = 'wiped';
+const MERGE_PENDING = 'lietner-merge-pending';
 
 /**
  * Optional account and sync. Guests never load the SDK; signing in turns sync on, and signing
@@ -28,6 +30,7 @@ export class Account {
   private session: SessionModule | null = null;
   private engine: SyncEngine | null = null;
   private scheduler: SyncScheduler | null = null;
+  private signingIn = false;
   private readonly listeners = new Set<() => void>();
   private readonly channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
 
@@ -61,10 +64,38 @@ export class Account {
 
   /** At start, after the first render: resume a stored session and start syncing. */
   async restore(): Promise<void> {
-    if (!syncAvailable || !hasStoredSession()) return;
+    if (!syncAvailable) return;
+    const code = GOOGLE_OAUTH ? takeGoogleCallback() : null;
+    if (!hasStoredSession()) {
+      if (code !== null) {
+        this.signingIn = true;
+        try {
+          if (!code) throw new Error('Google sign-in cancelled or expired');
+          const session = await this.load();
+          await this.afterSignIn(await session.finishGoogleRedirect(code));
+        } catch {
+          showToast(t.account.googleFailed, { tone: 'error', duration: 9000 });
+        } finally {
+          this.signingIn = false;
+        }
+      }
+      return;
+    }
     // Show the signed-in state straight away from storage: offline, the SDK can spend
     // half a minute retrying a token refresh before it answers.
     const stored = storedSessionUser();
+    // A reload during the merge prompt must never silently upload the guest's decks.
+    if (stored && localStorage.getItem(MERGE_PENDING) === stored.id) {
+      this.signingIn = true;
+      try {
+        await this.afterSignIn({ id: stored.id, email: stored.email ?? '' });
+      } catch {
+        showToast(t.account.errors.generic, { tone: 'error' });
+      } finally {
+        this.signingIn = false;
+      }
+      return;
+    }
     if (stored) {
       this.user = { id: stored.id, email: stored.email ?? '' };
       this.status = 'syncing';
@@ -80,9 +111,16 @@ export class Account {
   }
 
   async signIn(): Promise<void> {
-    if (!syncAvailable || this.user) return;
-    const user = await openSignIn(this);
-    if (user) await this.afterSignIn(user);
+    if (!syncAvailable || this.user || this.signingIn) return;
+    this.signingIn = true;
+    try {
+      const user = await openSignIn(this);
+      if (user) await this.afterSignIn(user);
+    } catch {
+      showToast(t.account.errors.generic, { tone: 'error' });
+    } finally {
+      this.signingIn = false;
+    }
   }
 
   /**
@@ -90,6 +128,7 @@ export class Account {
    * the account by id. If both sides already hold decks, ask first, before anything is pushed.
    */
   private async afterSignIn(user: SessionUser): Promise<void> {
+    localStorage.setItem(MERGE_PENDING, user.id);
     const session = await this.load();
     const localDecks = (await this.app.deps.repo.listDecks()).filter((deck) => !deck.sample);
     if (localDecks.length) {
@@ -106,12 +145,14 @@ export class Account {
         if (!merge) {
           // Still guest data: sign out without touching it.
           await session.signOutHere();
+          localStorage.removeItem(MERGE_PENDING);
           return;
         }
       }
     }
     // A never-studied sample deck must not overwrite the account's progress on the same deck.
     await this.app.deps.repo.yieldPristineSample();
+    localStorage.removeItem(MERGE_PENDING);
     this.startSync(user, session);
     showToast(t.account.welcome(user.email));
   }

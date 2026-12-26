@@ -14,7 +14,8 @@ Set these for **production only**. Preview deploys should leave them empty, so p
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` | Sign-in and sync |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API keys → publishable key | Sign-in and sync |
-| `VITE_GOOGLE_CLIENT_ID` | Web OAuth client ID ([Google sign-in](#google-sign-in)) | Google sign-in |
+| `VITE_GOOGLE_OAUTH` | Set to `true` after configuring [Google sign-in](#google-sign-in) | Google redirect with PKCE |
+| `VITE_GOOGLE_CLIENT_ID` | Web client ID for the existing popup flow | Optional when redirect mode is off |
 | `VITE_SENTRY_DSN` | Sentry project DSN | Crash reports |
 
 > **Never** put the Supabase secret or service-role key in Vercel, in `.env` files or in the repository. It bypasses row-level security.
@@ -51,7 +52,7 @@ The Vercel Git integration builds a preview for every pull request. No other set
 
 3. **Authentication → URL configuration**:
    - Set the Site URL to your production URL.
-   - Add the same URL to the redirect URLs. No redirect flows are used; this keeps the allow-list tight.
+   - Allow the exact app root URL, including the trailing slash, for OAuth redirects. For this site use `https://lietner.app/`.
 4. **Authentication → Providers → Email**:
    - Enable the email provider.
    - Set the email OTP length to `6` and the OTP expiry to `3600`.
@@ -68,29 +69,26 @@ The Vercel Git integration builds a preview for every pull request. No other set
 6. Optionally, **Authentication → Providers → Google**:
    - Enable it and paste the Web client ID under **Client IDs**.
    - Leave **Skip nonce check** off.
-   - The app uses the ID-token flow (`signInWithIdToken`), so no client secret or redirect URL is needed.
+   - For redirect OAuth, enter the client secret in Supabase as described below.
 7. Leave **Settings → API → Max rows** at the default `1000`. The sync engine pulls in pages of 1,000.
 
 To pause new sign-ups without affecting existing accounts or guests, turn off **Allow new users to sign up**. New emails then see "New sign-ups are paused".
 
 ## Google sign-in
 
-1. In Google Cloud, go to **APIs & Services → Credentials → Create OAuth client ID** and choose **Web application**.
-   - Authorized JavaScript origins: your production URL and `http://localhost:5173`.
-   - No redirect URIs.
-2. Configure the OAuth consent screen:
-   - App name, support email and homepage.
-   - Privacy policy URL (`/privacy`) and terms URL (`/terms`).
-   - Your domain as an authorized domain. Verify it in Search Console first.
-   - Scopes: `openid`, `email` and `profile` only.
-3. Put the client ID in `VITE_GOOGLE_CLIENT_ID` and in the Supabase Google provider.
+1. In Google Cloud, select the **Web application** OAuth client. Add the Supabase callback under **Authorized redirect URIs**. For Lietner production use `https://tpcsptccqgykwufprkto.supabase.co/auth/v1/callback`. For local testing add `http://127.0.0.1:54321/auth/v1/callback`.
+2. Configure the consent screen with the homepage, support contact, privacy policy and terms. Use the `openid`, `email` and `profile` scopes.
+3. In Supabase **Authentication → Providers → Google**, save the Web client ID and secret. Keep the secret server-side. Check **URL Configuration** for the exact app root URL.
+4. Set `VITE_GOOGLE_OAUTH=true` and rebuild. This selects the redirect flow. Existing deployments with only `VITE_GOOGLE_CLIENT_ID` keep the Google Identity Services popup and its authorized JavaScript origins.
+5. To run redirect sign-in locally, enable `[auth.external.google]` in the local config, export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` for the CLI, and restart Supabase. Open `http://localhost:5173/` in the same browser tab for the full flow.
 
-To try Google sign-in against the local stack:
+## Passkeys
 
-1. Put the client ID in `.env.local`.
-2. Set `[auth.external.google] enabled = true` in `supabase/config.toml`.
-3. Export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`.
-4. Restart `npx supabase start`.
+Enable [Supabase passkeys](https://supabase.com/docs/guides/auth/passkeys) in **Authentication → Passkeys**. Use your app’s hostname as the relying party ID and its full HTTPS origin as the allowed origin. For example, Lietner uses display name `Lietner`, ID `lietner.app` and origin `https://lietner.app`. Keep this ID stable so enrolled keys continue working. The app checks Supabase Auth settings before showing controls. No database migration or frontend flag is needed.
+
+The local stack uses `localhost` and allows ports 5173, 5175 and 4173. Use the hostname `localhost` for the app. After email or Google sign-in, go to **Settings → Passkeys → Add a passkey**, sign out and sign in with the new key. Check that the same decks return. Email remains available for recovery.
+
+Run `npm run test:auth` with local Supabase and Playwright Chromium installed. The suite uses Mailpit, a virtual authenticator, and simulated Google redirects. Verify the real Google consent screen and callback separately after configuring the OAuth client.
 
 ## Sentry (optional)
 

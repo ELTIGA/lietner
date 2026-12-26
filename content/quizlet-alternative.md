@@ -4,7 +4,7 @@ title: "A Free Quizlet Alternative With No Ads: Lietner"
 h1: "A free Quizlet alternative, with no ads"
 description: "Lietner is a free flashcard app with no ads, no paywall and no account needed. How it compares with Quizlet, who should stay on Quizlet, and how to move a set."
 published: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-26
 schema: Article
 faq:
   - q: "Is Quizlet still free?"
@@ -40,7 +40,7 @@ Prices vary by country and change over time, so check Quizlet's own page before 
 | Price | Free, everything | Free plan; Plus $35.99/yr, Plus Unlimited $44.99/yr |
 | Ads | None | On the free plan |
 | Study style | Flip and self-grade; five Leitner boxes due every 1, 2, 4, 8, 16 days | Flashcards, Learn (with multiple choice), Test, Match |
-| Account | Optional, only for sync | Free sign-up; paid plans for more |
+| Account | Optional for online storage and sync | Free sign-up; paid plans for more |
 | Card content | Plain text, any language | Text and images |
 | Shared sets and classes | None | Yes |
 | Offline | Yes, in the browser or installed | Mobile apps |

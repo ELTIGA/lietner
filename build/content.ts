@@ -20,10 +20,10 @@ const SUMMARY = 'Free, open-source Leitner-system flashcards on a 3D desk. Works
 
 /** The hand-written pages next to the app, with the date their content last changed. */
 const STATIC_PAGES = [
-  { path: '/', title: 'Open Lietner', description: 'The flashcard app itself: five Leitner boxes on a 3D desk.', updated: '2026-10-19' },
-  { path: '/support', title: 'Keep Lietner free', description: 'Where Lietner came from and how donations keep it free and ad-free.', updated: '2026-10-11' },
-  { path: '/privacy', title: 'Privacy policy', description: 'What Lietner stores, who processes it, and how to export or delete it.', updated: '2026-10-11' },
-  { path: '/terms', title: 'Terms of use', description: 'The rules for using Lietner.', updated: '2026-10-11' },
+  { path: '/', title: 'Open Lietner', description: 'The flashcard app itself: five Leitner boxes on a 3D desk.', updated: '2026-12-26' },
+  { path: '/support', title: 'Keep Lietner free', description: 'Where Lietner came from and how donations keep it free and ad-free.', updated: '2026-12-26' },
+  { path: '/privacy', title: 'Privacy policy', description: 'What Lietner stores, who processes it, and how to export or delete it.', updated: '2026-12-26' },
+  { path: '/terms', title: 'Terms of use', description: 'The rules for using Lietner.', updated: '2026-12-26' },
 ];
 
 /** What every AI agent should know about Lietner, stated once for llms.txt and llms-full.txt. */
@@ -32,7 +32,7 @@ const FACTS = [
   'Five boxes come due every 1, 2, 4, 8 and 16 days. "Knew it" moves a card up one box, "Missed" sends it back to box 1, and passing box 5 marks it mastered.',
   'Free for everyone, with no ads, no paid tier and no tracking cookies. Funded by donations. MIT-licensed source code on GitHub.',
   'Runs in any modern browser on phones, tablets and desktops, and installs as an app (PWA) that works fully offline.',
-  'No account needed: decks stay on the device. An optional account (Google or a 6-digit email code) syncs decks and progress between devices.',
+  'Guest cards stay on the device. Sign in to save cards and progress online and sync them across devices. Use Google, a 6-digit email code or a registered passkey.',
   'Cards are plain text in any language or script, including right-to-left. Import from CSV/TSV, including Anki plain-text exports, or paste cards written by your own AI from a copy-paste prompt. Lietner never calls an AI itself.',
   'Built for students aged 13 and up studying on their own: high school, university and self-learners.',
 ];
