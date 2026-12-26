@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp } from './helpers';
+import { loadSample, openApp } from './helpers';
 
 test.describe('deck editor', () => {
   test('creates a deck, adds, edits and deletes cards, then deletes the deck', async ({ page, isMobile }) => {
@@ -79,7 +79,8 @@ test.describe('deck editor', () => {
     page.on('dialog', () => {
       throw new Error('A native browser dialog opened');
     });
-    await page.getByRole('button', { name: /Spanish sample deck/ }).click();
+    // Waits for the deck: its redraw of the top bar would close the menu again.
+    await loadSample(page);
     const newDeck = page.getByRole('button', { name: 'New deck' });
     if (!(await newDeck.isVisible())) {
       await page.getByRole('button', { name: 'Menu' }).click();

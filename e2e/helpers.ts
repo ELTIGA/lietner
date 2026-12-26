@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-/** Opens the app on a clean origin and waits for the first render. */
+/** Opens the app on a clean origin and waits for the first render and for the loading screen to let go of the page. */
 export async function openApp(page: Page, path = '/'): Promise<void> {
   await page.goto(path);
   await expect(page.locator('.home-panel')).toBeVisible();
+  // Until then the page is inert, where fill() types nothing and doesn't complain.
+  await expect(page.locator('#app')).not.toHaveAttribute('inert');
 }
 
 /** Loads the 25-card Spanish sample deck from the welcome panel. */

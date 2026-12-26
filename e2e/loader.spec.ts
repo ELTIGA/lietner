@@ -45,7 +45,8 @@ test.describe('with animations on', () => {
     await expect(page.locator('.home-panel')).toBeVisible();
     // The page is built by now, but its shortcuts and controls wait for the loader.
     await expect(page.locator('#app')).toHaveAttribute('inert');
-    await expect(page.locator('#loader')).toHaveCount(0);
+    // CI has no GPU, so there the desk's first frames can take longer than the usual wait.
+    await expect(page.locator('#loader')).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator('#app')).not.toHaveAttribute('inert');
     const report = await page.evaluate(() => (window as unknown as { loaderReport: { ran: number; files: string[]; arabic: string[] } }).loaderReport);
     expect(report.ran).toBeGreaterThanOrEqual(2950);
