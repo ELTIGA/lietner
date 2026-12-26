@@ -22,9 +22,11 @@ test('registers a passkey after email confirmation, signs back in and removes it
   await button(page, 'Sign in').click();
   const dialog = page.getByRole('dialog', { name: 'Save your cards' });
   await expect(dialog).toContainText('save your cards and progress online');
-  await button(page, 'Sign in with a passkey').click();
-  await expect(dialog.getByRole('alert')).toHaveText('Please confirm your age first.');
-  await dialog.getByRole('checkbox').check();
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await expect(dialog.locator('.legal')).toContainText('By signing in, you confirm you’re at least 13');
+  await expect(dialog.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+  await expect(dialog.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy');
+  await expect(dialog.locator('.sign-in-options button')).toHaveText(['Sign in with Google', 'Sign in with a passkey']);
   const email = `passkey-${crypto.randomUUID()}@test.dev`;
   await dialog.getByLabel('Email', { exact: true }).fill(email);
   await button(page, 'Email me a code').click();
@@ -47,7 +49,6 @@ test('registers a passkey after email confirmation, signs back in and removes it
   await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click();
   await button(page, 'Close settings').click();
   await button(page, 'Sign in').click();
-  await dialog.getByRole('checkbox').check();
   await button(page, 'Sign in with a passkey').click();
   await button(page, 'Synced').click();
   await expect(page.getByText(`Signed in as ${email}`, { exact: true })).toBeVisible();
@@ -74,10 +75,7 @@ test('Google uses PKCE and cleans a cancelled redirect without starting sync', a
   });
   await openApp(page, '/?mode=text');
   await button(page, 'Sign in').click();
-  await button(page, 'Continue with Google').click();
-  await expect(page.getByText('Please confirm your age first.')).toBeVisible();
-  await page.getByRole('checkbox').check();
-  await button(page, 'Continue with Google').click();
+  await button(page, 'Sign in with Google').click();
   await expect(page.getByText(/Google sign-in didn’t finish/)).toBeVisible({ timeout: 15000 });
   await expect(page).toHaveURL(`${baseURL}/`);
   await expect(button(page, 'Sign in')).toBeVisible();
@@ -111,8 +109,7 @@ test('a Google callback waits for merge consent even after reload and is consume
   await expect(page.locator('.card-list h3')).toHaveText('1 card');
   await button(page, 'Close editor').click();
   await button(page, 'Sign in').click();
-  await page.getByRole('checkbox').check();
-  await button(page, 'Continue with Google').click();
+  await button(page, 'Sign in with Google').click();
   await expect(button(page, 'Cancel sign-in')).toBeVisible();
   await expect(page).toHaveURL(`${baseURL}/?mode=text`);
   await page.reload();
@@ -144,11 +141,10 @@ test('passkey failure leaves email and Google usable', async ({ page }) => {
   await page.route('**/auth/v1/passkeys/authentication/options', (route) => route.fulfill({ status: 429, json: { code: 429, msg: 'Too many requests' } }));
   await openApp(page, '/?mode=text');
   await button(page, 'Sign in').click();
-  await page.getByRole('checkbox').check();
   await button(page, 'Sign in with a passkey').click();
   await expect(page.getByRole('alert')).toContainText('Passkey sign-in didn’t finish');
   await page.getByLabel('Email', { exact: true }).fill('fallback@test.dev');
-  await expect(button(page, 'Continue with Google')).toBeEnabled();
+  await expect(button(page, 'Sign in with Google')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -158,7 +154,6 @@ test('Escape aborts a stalled passkey request and returns to guest mode', async 
   await page.route(path, () => {}); // Keep the request pending until the browser cancels it.
   await openApp(page, '/?mode=text');
   await button(page, 'Sign in').click();
-  await page.getByRole('checkbox').check();
   const pending = page.waitForRequest(path);
   await button(page, 'Sign in with a passkey').click();
   await pending;

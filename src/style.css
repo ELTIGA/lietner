@@ -1538,25 +1538,17 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.checkbox-row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 12px;
-  margin: 16px 0;
-  line-height: 1.45;
-  cursor: pointer;
-}
-
-.checkbox-row input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--fg);
-}
-
 .dialog [hidden] {
   display: none;
+}
+
+/* Fit Google's 400px button and the dialog's 24px side margins. */
+.dialog.sign-in {
+  max-width: 448px;
+}
+
+.sign-in-options {
+  margin-top: 16px;
 }
 
 .sign-in-options,
@@ -1589,12 +1581,15 @@ kbd {
 
 .google-block {
   display: grid;
-  gap: 4px;
+  align-items: center;
+  min-width: 0;
   min-height: 44px;
 }
 
-.google-slot:empty {
-  display: none;
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 
 .or-divider {
@@ -1636,6 +1631,7 @@ kbd {
 
 .legal {
   margin: 18px 0 0;
+  line-height: 1.45;
   color: var(--fg-soft);
   font-size: 13px;
 }
