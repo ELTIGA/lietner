@@ -15,10 +15,7 @@ function problemText(error: unknown): string {
   return PROBLEM_TEXT[problem ?? 'generic'];
 }
 
-/**
- * Sign-in dialog: Google, passkeys or a 6-digit code sent by email, behind an age
- * confirmation. Resolves to the signed-in user, or null if closed.
- */
+/** Resolves to the signed-in user, or null if closed. */
 export function openSignIn(account: Account): Promise<SessionUser | null> {
   const sessionReady = account.load();
   let attempt: AbortController | undefined;
@@ -35,21 +32,12 @@ export function openSignIn(account: Account): Promise<SessionUser | null> {
       const error = h('p', { class: 'form-error', role: 'alert' });
       const showError = (message: string) => (error.textContent = message);
 
-      const age = h('input', { type: 'checkbox', required: true });
-      const ageRow = h('label', { class: 'checkbox-row' }, age, h('span', {}, t.account.ageLabel));
-      const ageConfirmed = () => {
-        if (age.checked) return true;
-        showError(t.account.ageRequired);
-        age.focus();
-        return false;
-      };
-
       const authenticate = async (run: (session: Awaited<typeof sessionReady>) => Promise<SessionUser> | Promise<void>, fallback?: string) => {
-        if (attempt || !age.isConnected || !ageConfirmed()) return;
+        if (attempt || !error.isConnected) return;
         const controller = new AbortController();
         attempt = controller;
         error.textContent = '';
-        const controls = [ageRow, alternatives, emailStep, codeStep];
+        const controls = [alternatives, emailStep, codeStep];
         for (const control of controls) control.inert = true;
         const progress = h('p', { role: 'status', class: 'hint' }, t.account.verifying);
         error.before(progress);
@@ -73,30 +61,20 @@ export function openSignIn(account: Account): Promise<SessionUser | null> {
 
       // ---- Google ----
       const googleSlot = h('div', { class: 'google-slot' });
-      const googleHint = h('p', { class: 'hint' }, t.account.googleNeedsAge);
-      let googleRendered = false;
-      const showGoogle = async () => {
-        if (GOOGLE_OAUTH || !GOOGLE_CLIENT_ID || googleRendered || !age.checked) return;
-        googleRendered = true;
-        googleHint.hidden = true;
-        try {
-          await renderGoogleButton(googleSlot, GOOGLE_CLIENT_ID, (idToken, nonce) => {
-            void authenticate((session) => session.signInWithGoogle(idToken, nonce), isIosStandalone() ? t.account.googleIosApp : undefined);
-          });
-        } catch (failure) {
-          console.warn('Google sign-in unavailable', failure);
-          googleRendered = false;
-          googleHint.hidden = false;
-          googleHint.textContent = isIosStandalone() ? t.account.googleIosApp : t.account.googleUnavailable;
-        }
-      };
       const google = GOOGLE_OAUTH
         ? h(
             'button',
             { class: 'btn google-redirect', type: 'button', onclick: () => void authenticate((session) => session.redirectToGoogle(), t.account.googleFailed) },
             t.account.google,
           )
-        : GOOGLE_CLIENT_ID && h('div', { class: 'google-block' }, googleSlot, googleHint);
+        : GOOGLE_CLIENT_ID && h('div', { class: 'google-block' }, googleSlot);
+      if (!GOOGLE_OAUTH && GOOGLE_CLIENT_ID) {
+        void renderGoogleButton(googleSlot, GOOGLE_CLIENT_ID, (idToken, nonce) => {
+          void authenticate((session) => session.signInWithGoogle(idToken, nonce), isIosStandalone() ? t.account.googleIosApp : undefined);
+        }).catch(() => {
+          googleSlot.replaceChildren(h('p', { class: 'hint' }, isIosStandalone() ? t.account.googleIosApp : t.account.googleUnavailable));
+        });
+      }
       const alternatives = h('div', { class: 'sign-in-options', hidden: !google }, google);
       const divider = h('p', { class: 'or-divider', hidden: !google }, h('span', {}, t.account.or));
       void passkeysEnabled().then((enabled) => {
@@ -114,11 +92,6 @@ export function openSignIn(account: Account): Promise<SessionUser | null> {
           ),
         );
         alternatives.hidden = divider.hidden = false;
-      });
-      age.addEventListener('change', () => {
-        if (age.checked) error.textContent = '';
-        googleSlot.hidden = !age.checked;
-        void showGoogle();
       });
 
       // ---- Email code ----
@@ -144,7 +117,7 @@ export function openSignIn(account: Account): Promise<SessionUser | null> {
       const sentNote = h('p', { class: 'hint', 'aria-live': 'polite' });
 
       const sendCode = async () => {
-        if (attempt || sendButton.disabled || !ageConfirmed() || !email.reportValidity()) return;
+        if (attempt || sendButton.disabled || !email.reportValidity()) return;
         error.textContent = '';
         sendButton.disabled = true;
         sendButton.textContent = t.account.sending;
@@ -216,7 +189,6 @@ export function openSignIn(account: Account): Promise<SessionUser | null> {
 
       return [
         h('p', { class: 'dialog-message' }, t.account.signInIntro),
-        ageRow,
         alternatives,
         divider,
         emailStep,

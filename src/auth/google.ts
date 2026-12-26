@@ -1,6 +1,6 @@
-/** Google Identity Services, loaded only when someone opens the sign-in dialog (guests never contact Google). */
+/** Google Identity Services, loaded only when someone opens the sign-in dialog. */
 
-const SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+const SCRIPT_URL = 'https://accounts.google.com/gsi/client?hl=en';
 const LOAD_TIMEOUT_MS = 10_000;
 
 interface CredentialResponse {
@@ -23,7 +23,8 @@ interface GoogleAccountsId {
       type?: 'standard';
       theme?: 'outline' | 'filled_black';
       size?: 'large';
-      text?: 'continue_with';
+      text?: 'signin_with';
+      locale?: string;
       shape?: 'rectangular' | 'pill';
       width?: number;
       logo_alignment?: 'left';
@@ -83,9 +84,11 @@ async function sha256Hex(text: string): Promise<string> {
 export async function renderGoogleButton(container: HTMLElement, clientId: string, onCredential: (idToken: string, rawNonce: string) => void): Promise<void> {
   const id = await loadScript();
   const rawNonce = randomNonce();
+  const nonce = await sha256Hex(rawNonce);
+  if (!container.isConnected) return;
   id.initialize({
     client_id: clientId,
-    nonce: await sha256Hex(rawNonce),
+    nonce,
     ux_mode: 'popup',
     itp_support: true,
     use_fedcm_for_button: true,
@@ -95,7 +98,8 @@ export async function renderGoogleButton(container: HTMLElement, clientId: strin
     type: 'standard',
     theme: 'outline',
     size: 'large',
-    text: 'continue_with',
+    text: 'signin_with',
+    locale: 'en',
     shape: 'rectangular',
     width: Math.min(container.clientWidth || 320, 400),
   });
