@@ -32,10 +32,7 @@
     "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
-    "@fontsource/fraunces": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans": "^5.3.0",
-    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@fontsource-variable/readex-pro": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.0",
     "@sentry/browser": "^11.6.0",
     "@supabase/supabase-js": "^2.117.3",

@@ -35,10 +35,13 @@ test.describe('touch gestures', () => {
     await openApp(page);
     await loadSample(page);
     await startReview(page);
-    const { width, height } = page.viewportSize()!;
-    // The reading position: just below the middle in portrait, above it in landscape.
-    const y = width < height ? height * 0.55 : height * 0.4;
-    await page.mouse.click(width / 2, y);
+    // The page keeps the card's place on screen in these properties, for the buttons under it.
+    const card = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      const px = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+      return { x: px('--card-x'), y: px('--card-bottom') - px('--card-width') * 0.3 };
+    });
+    await page.mouse.click(card.x, card.y);
     await expect(cardText(page)).toHaveText(/^Answer: /);
   });
 });

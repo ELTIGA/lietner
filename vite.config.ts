@@ -27,8 +27,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        theme_color: '#15110e',
-        background_color: '#15110e',
+        theme_color: '#e4e8ef',
+        background_color: '#e4e8ef',
         categories: ['education', 'productivity'],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
@@ -38,15 +38,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Everything a guest needs offline, including the Latin and Arabic font files and the 1K desk wood.
-        // Other font subsets, the 2K desk wood and the sign-in SDK chunk are cached the first time they're used.
+        // Everything a guest needs offline, including the Latin and Arabic font files and the desk itself
+        // (both layouts, so turning the screen works too). Other font subsets and the sign-in SDK chunk are cached the first time they're used.
         globPatterns: [
           '**/*.{html,css,svg,png,ico}',
           'assets/*.js',
-          'assets/*-latin-[0-9]*.woff2',
-          'assets/*-latin-ext-*.woff2',
-          'assets/*-arabic-[0-9]*.woff2',
-          'assets/dark-wood-1k-*.webp',
+          'assets/readex-pro-{latin,latin-ext,arabic}-*.woff2',
+          'assets/noto-naskh-arabic-*.woff2',
+          'assets/desk-*.bin',
+          'assets/*.webp',
         ],
         globIgnores: ['assets/session-*.js', 'assets/sentry-*.js', 'og.jpg'],
         navigateFallback: 'index.html',

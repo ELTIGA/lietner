@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 
+import type { Box } from '../domain/types';
+import { MASTERED } from '../domain/types';
 import { t } from '../strings';
+import { PAINT } from './layout';
 import type { WrappedLine } from './wrap';
 import { hasArabic, hasArabicDiacritics, wrapLines } from './wrap';
 
-/** Fraunces for Latin, Noto Naskh Arabic for Arabic (both self-hosted); the rest cover other scripts. */
+/** Noto Naskh Arabic for Arabic and Readex Pro for Latin (both self-hosted); the rest cover other scripts. */
 export const CARD_FONT =
-  '"Fraunces", "Noto Naskh Arabic", "Noto Serif", "Noto Serif Hebrew", "Noto Serif CJK SC", "Noto Serif Thai", "Hiragino Mincho ProN", "Songti SC", "Times New Roman", Georgia, serif';
-export const LABEL_FONT = '"IBM Plex Mono", ui-monospace, monospace';
+  '"Noto Naskh Arabic", "Readex Pro Variable", "Noto Sans", "Noto Sans Hebrew", "Noto Sans CJK SC", "Noto Sans Thai", "Hiragino Sans", "PingFang SC", system-ui, sans-serif';
+export const LABEL_FONT = '"Readex Pro Variable", system-ui, sans-serif';
 
-const PAPER = '#f4ecd8';
-const INK = '#2a2420';
-const RULE_BLUE = 'rgba(92, 128, 168, 0.35)';
-const RULE_RED = 'rgba(184, 64, 43, 0.55)';
+const PAPER = '#fffefb';
+const INK = '#14203a';
 
 let maxAnisotropy = 1;
 export function setMaxAnisotropy(value: number): void {
@@ -30,14 +31,47 @@ export function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture;
 }
 
-/** Waits for web fonts (including the Arabic subset) so canvas text never falls back to a default face. */
+/** One white pixel, standing in until there is a face to draw. */
+export function blankTexture(): THREE.DataTexture {
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * A question card filed behind others, where only its top shows: a paper edge, then its box's colour, darker where
+ * the card in front begins, so a full box still reads as separate cards.
+ */
+export function stripeTexture(box: Box): THREE.DataTexture {
+  const rows = 256;
+  const stripe = Math.round((rows * STRIPE) / CARD_H);
+  const edge = 1;
+  const fill = Number.parseInt(PAINT[box].fill.slice(1), 16);
+  const data = new Uint8Array(rows * 4).fill(255);
+  for (let i = edge; i < stripe; i++) {
+    const light = 1 - 0.55 * Math.min(1, (i - edge) / 8);
+    data.set(
+      [fill >> 16, (fill >> 8) & 255, fill & 255].map((channel) => channel * light),
+      (rows - 1 - i) * 4,
+    );
+  }
+  const texture = new THREE.DataTexture(data, 1, rows);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Waits for web fonts (including the Arabic subset) so canvas text never falls back to a default face. The weight has
+ * to be the one cards are drawn in: Arabic has a file per weight.
+ */
 export async function loadFonts(): Promise<void> {
   try {
-    await Promise.all([
-      document.fonts.load(`600 64px ${CARD_FONT}`),
-      document.fonts.load(`600 64px ${CARD_FONT}`, 'أ'),
-      document.fonts.load(`500 32px ${LABEL_FONT}`),
-    ]);
+    await Promise.all([document.fonts.load(`${TEXT_WEIGHT} 64px ${CARD_FONT}`), document.fonts.load(`${TEXT_WEIGHT} 64px ${CARD_FONT}`, 'أ')]);
     await document.fonts.ready;
   } catch (error) {
     console.error('Font loading failed, using fallbacks', error);
@@ -46,61 +80,52 @@ export async function loadFonts(): Promise<void> {
 
 export type CardSide = 'front' | 'back';
 
+/** Card faces are laid out on this grid, then drawn at the resolution the screen needs. */
 const CARD_W = 1024;
-const CARD_H = 640;
-const PADDING = 88;
-const MAX_FONT_SIZE = 104;
+const CARD_H = 630;
+/** Height of the coloured band along the top of a question card. */
+const STRIPE = 26;
+const PADDING = 84;
+const MAX_FONT_SIZE = 124;
 const MIN_WORD_FONT_SIZE = 24;
 const MIN_FALLBACK_FONT_SIZE = 20;
-
-const paperCache = new Map<CardSide, HTMLCanvasElement>();
+const TEXT_WEIGHT = 500;
 
 /**
- * Blank ruled paper for one side, drawn once: the per-pixel grain is far too slow to redo for
- * every card on a phone, so each card face starts as a copy of this.
+ * One face of an index card. The question is white stock with a tab in its box's colour; the answer turns the whole
+ * card that colour. `cssWidth` is how wide the card is shown, so the text is sharp without oversized textures.
  */
-function blankPaper(side: CardSide): HTMLCanvasElement {
-  const cached = paperCache.get(side);
-  if (cached) return cached;
+export function drawCardFace(text: string, side: CardSide, box: Box, cssWidth: number): THREE.CanvasTexture {
+  const scale = Math.min(2, Math.max(0.75, (cssWidth * Math.min(window.devicePixelRatio, 2)) / CARD_W));
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = Math.round(CARD_W * scale);
+  canvas.height = Math.round(CARD_H * scale);
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = side === 'front' ? PAPER : '#efe4c9';
+  ctx.scale(scale, scale);
+  const paint = PAINT[box];
+  const front = side === 'front';
+  ctx.fillStyle = front ? PAPER : paint.fill;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-  paperNoise(ctx, CARD_W, CARD_H);
-  if (side === 'front') {
-    ctx.fillStyle = RULE_RED;
-    ctx.fillRect(0, 112, CARD_W, 3);
-    ctx.fillStyle = RULE_BLUE;
-    for (let y = 172; y < CARD_H - 30; y += 56) ctx.fillRect(0, y, CARD_W, 2);
-  } else {
-    ctx.strokeStyle = RULE_RED;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, CARD_W - 56, CARD_H - 56);
+  if (front) {
+    ctx.fillStyle = paint.fill;
+    ctx.fillRect(0, 0, CARD_W, STRIPE);
   }
-  paperCache.set(side, canvas);
-  return canvas;
-}
 
-/** Index-card face: ruled paper with the text fitted to the largest size that wraps cleanly. */
-export function drawCardFace(text: string, side: CardSide, boxLabel: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
-  const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(blankPaper(side), 0, 0);
-
-  ctx.fillStyle = 'rgba(42, 36, 32, 0.55)';
-  ctx.font = `500 30px ${LABEL_FONT}`;
+  const ink = front ? INK : paint.ink;
   ctx.textBaseline = 'alphabetic';
+  // About 15 CSS pixels, whatever size the card is read at.
+  ctx.font = `500 ${Math.min(40, Math.max(16, (15 * CARD_W) / cssWidth))}px ${LABEL_FONT}`;
   ctx.textAlign = 'left';
-  ctx.fillText(side === 'front' ? t.card.question : t.card.answer, 52, 80);
+  ctx.fillStyle = ink;
+  ctx.globalAlpha = front ? 0.62 : 1;
+  ctx.fillText(front ? t.card.question : t.card.answer, 52, 84);
   ctx.textAlign = 'right';
-  ctx.fillText(boxLabel, CARD_W - 52, 80);
+  ctx.fillText(t.card.box(box), CARD_W - 52, 84);
+  ctx.globalAlpha = 1;
 
-  const top = side === 'front' ? 130 : 96;
-  fitText(ctx, text, PADDING, top, CARD_W - PADDING * 2, CARD_H - top - 60);
+  // Centred on the card, so the text also clears the rim when the card stands in its box.
+  const top = 104;
+  fitText(ctx, text, ink, PADDING, top, CARD_W - PADDING * 2, CARD_H - top * 2);
   return canvasTexture(canvas);
 }
 
@@ -109,10 +134,10 @@ interface FittedBlock {
   lines: WrappedLine[];
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, height: number): void {
+function fitText(ctx: CanvasRenderingContext2D, text: string, ink: string, x: number, y: number, width: number, height: number): void {
   const arabic = hasArabic(text);
   // Arabic glyphs and stacked diacritics (tashkeel) need taller lines than Latin to avoid collisions.
-  const lineRatio = hasArabicDiacritics(text) ? 1.65 : arabic ? 1.55 : 1.25;
+  const lineRatio = hasArabicDiacritics(text) ? 1.65 : arabic ? 1.55 : 1.22;
   if (arabic && 'lang' in ctx) (ctx as CanvasRenderingContext2D & { lang?: string }).lang = 'ar';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -125,7 +150,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 
   const tryFit = (minSize: number, splitLongWords: boolean): FittedBlock | null => {
     for (let size = MAX_FONT_SIZE; size >= minSize; size -= 4) {
-      ctx.font = `600 ${size}px ${CARD_FONT}`;
+      ctx.font = `${TEXT_WEIGHT} ${size}px ${CARD_FONT}`;
       const lines = wrapLines(text, width, measureWidth, { splitLongWords });
       if (!lines.every((line) => measureWidth(line.text, line.rtl) <= width)) continue;
       const lineHeight = size * lineRatio;
@@ -143,11 +168,11 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   // Shrink before splitting words so cursive Arabic words stay connected instead of breaking mid-word.
   let fitted = tryFit(MIN_WORD_FONT_SIZE, false) ?? tryFit(MIN_FALLBACK_FONT_SIZE, true);
   if (!fitted) {
-    ctx.font = `600 ${MIN_FALLBACK_FONT_SIZE}px ${CARD_FONT}`;
+    ctx.font = `${TEXT_WEIGHT} ${MIN_FALLBACK_FONT_SIZE}px ${CARD_FONT}`;
     fitted = { size: MIN_FALLBACK_FONT_SIZE, lines: wrapLines(text, width, measureWidth, { splitLongWords: true }) };
   }
 
-  ctx.font = `600 ${fitted.size}px ${CARD_FONT}`;
+  ctx.font = `${TEXT_WEIGHT} ${fitted.size}px ${CARD_FONT}`;
   const lineHeight = fitted.size * lineRatio;
   let blockTop = y + (height - fitted.lines.length * lineHeight) / 2;
 
@@ -168,69 +193,53 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
     }
   }
 
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink;
   for (const [index, line] of fitted.lines.entries()) {
     ctx.direction = line.rtl ? 'rtl' : 'ltr';
     ctx.fillText(line.text, x + width / 2, blockTop + lineHeight * (index + 0.5));
   }
 }
 
-function paperNoise(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  const image = ctx.getImageData(0, 0, width, height);
-  const { data } = image;
-  for (let i = 0; i < data.length; i += 4) {
-    const grain = (Math.random() - 0.5) * 10;
-    data[i] = data[i]! + grain;
-    data[i + 1] = data[i + 1]! + grain;
-    data[i + 2] = data[i + 2]! + grain;
-  }
-  ctx.putImageData(image, 0, 0);
-}
+/** Canvas pixels for the lettering on a block; the shape matches LABEL in desk.ts. */
+export const LABEL_SIZE = { width: 700, height: 290 } as const;
+/** Room beside the thumb notch for the number on the left and the count on the right. */
+const LABEL_SIDE = 192;
 
-/** Brass plate on the front of each box: big numeral plus card count. */
-export function drawBoxLabel(canvas: HTMLCanvasElement, title: string, count: number): void {
+/** Lettering for the front of a block: its number and how many cards it holds either side of the notch, how often they come due below. */
+export function drawBoxLabel(canvas: HTMLCanvasElement, box: Box, count: number): void {
   const ctx = canvas.getContext('2d')!;
   const { width, height } = canvas;
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, '#d9b56a');
-  gradient.addColorStop(1, '#9c7a35');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = 'rgba(60, 40, 10, 0.6)';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(6, 6, width - 12, height - 12);
-
-  ctx.fillStyle = '#2b1d0b';
-  ctx.textBaseline = 'middle';
+  ctx.clearRect(0, 0, width, height);
+  // Only the alpha is used: the block's shader mixes in the paint colour.
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  ctx.font = `700 ${height * 0.62}px ${CARD_FONT}`;
-  ctx.fillText(title, 28, height / 2 + 4);
+  const baseline = 158;
+  ctx.font = `700 210px ${LABEL_FONT}`;
+  if (box === MASTERED) drawStar(ctx, 80, 86, 80);
+  else ctx.fillText(String(box), 0, baseline);
   ctx.textAlign = 'right';
-  ctx.font = `500 ${height * 0.34}px ${LABEL_FONT}`;
-  ctx.fillText(String(count), width - 28, height / 2 + 2);
+  const digits = String(count);
+  ctx.font = `500 128px ${LABEL_FONT}`;
+  const size = Math.min(128, (128 * LABEL_SIDE) / ctx.measureText(digits).width);
+  ctx.font = `500 ${size}px ${LABEL_FONT}`;
+  ctx.fillText(digits, width - 4, baseline);
+  ctx.textAlign = 'center';
+  ctx.font = `500 90px ${LABEL_FONT}`;
+  ctx.fillText(t.desk.rhythm(box), width / 2, height - 24);
 }
 
-/** Procedural walnut grain: the desk top's placeholder until the photo-scanned wood loads (see wood.ts). */
-export function woodTexture(): THREE.CanvasTexture {
-  const size = 1024;
-  const length = 2048;
-  const canvas = document.createElement('canvas');
-  canvas.width = length;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#5a3a24';
-  ctx.fillRect(0, 0, length, size);
-  for (let i = 0; i < 260; i++) {
-    const y = Math.random() * size;
-    const amplitude = 4 + Math.random() * 14;
-    const frequency = 0.002 + Math.random() * 0.006;
-    const phase = Math.random() * Math.PI * 2;
-    ctx.strokeStyle = Math.random() > 0.5 ? `rgba(30, 16, 8, ${0.08 + Math.random() * 0.18})` : `rgba(140, 96, 60, ${0.05 + Math.random() * 0.12})`;
-    ctx.lineWidth = 0.6 + Math.random() * 2.4;
-    ctx.beginPath();
-    for (let x = 0; x <= length; x += 16) ctx.lineTo(x, y + Math.sin(x * frequency + phase) * amplitude);
-    ctx.stroke();
+function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI) / 5 - Math.PI / 2;
+    const r = i % 2 ? radius * 0.46 : radius;
+    ctx.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r);
   }
-  const texture = canvasTexture(canvas);
-  return texture;
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = radius * 0.16;
+  ctx.strokeStyle = '#ffffff';
+  ctx.fill();
+  ctx.stroke();
 }

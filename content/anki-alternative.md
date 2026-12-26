@@ -38,7 +38,7 @@ The reasons usually come down to three things.
 | Price | Free everywhere | Free on desktop, Android and web; AnkiMobile is $24.99 (US) |
 | Scheduling | Five Leitner boxes: 1, 2, 4, 8, 16 days | SM-2, or FSRS if you turn it on (Anki 23.10+) |
 | Answer buttons | Two: Knew it, Missed | Four: Again, Hard, Good, Easy |
-| Settings | Animation speed, and that's about it | Detailed deck presets |
+| Settings | Animation speed, light or dark, and that's about it | Detailed deck presets |
 | Card content | Plain text, any language, up to 1,000 characters a side | Text, images, audio, video, cloze, maths markup |
 | Getting cards in | Editor, CSV/TSV, Anki text export, AI prompt | Editor, text import, .apkg files, shared decks |
 | Shared decks | None | Yes, through AnkiWeb |

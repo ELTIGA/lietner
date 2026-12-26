@@ -13,6 +13,7 @@ import { DeckEditor } from './deckEditor';
 import { promptDialog } from './dialog';
 import { anyDialogOpen, h, isTyping, kbd, shortcutKey, syncArabicLang } from './dom';
 import { attachSwipe } from './gestures';
+import { brandMark, icon } from './icons';
 import { isIosSafari } from './pwa';
 import { ReviewSession } from './review';
 import { SettingsDialog } from './settings';
@@ -32,7 +33,12 @@ export interface AppDeps {
   /** Full-screen layer behind the UI where taps and swipes on the card land. */
   scene: HTMLElement;
   sampleCsv: string;
+  /** Moves the 3D camera to suit what the page shows next to the desk. */
+  setShot?: (shot: Shot) => void;
 }
+
+/** What the page shows: the headline, a tall sheet beside the desk, a card under review, or the end of a session. */
+export type Shot = 'home' | 'aside' | 'review' | 'done';
 
 /** Top-level controller: owns deck selection and switches between home, review and editing. */
 export class App {
@@ -55,8 +61,6 @@ export class App {
   private reloadPending = false;
   private installHintDismissed = true;
   private readonly reviewListeners = new Set<(reviewing: boolean) => void>();
-  /** The static intro from index.html, shown until the first real panel replaces it. */
-  private intro: HTMLElement | null;
   /** The site links from index.html (crawlers read them there), moved into whichever panel is showing. */
   private readonly siteLinks: HTMLElement;
   readonly account: Account;
@@ -65,12 +69,9 @@ export class App {
     host: HTMLElement,
     readonly deps: AppDeps,
   ) {
-    this.intro = host.querySelector<HTMLElement>('.intro-panel');
     this.siteLinks = host.querySelector<HTMLElement>('#site-links') ?? h('nav', { class: 'panel-links' });
-    // The intro keeps a copy while it fades out, so it doesn't shrink and shift as the links move to the panel.
-    const copy = this.siteLinks.cloneNode(true) as HTMLElement;
-    copy.removeAttribute('id');
-    if (this.siteLinks.parentElement) this.siteLinks.replaceWith(copy);
+    // The rest of the static page (what crawlers and visitors without JavaScript get) has done its job.
+    host.replaceChildren();
     this.editor = new DeckEditor(this);
     this.settings = new SettingsDialog(this);
     this.account = new Account(this);
@@ -92,24 +93,17 @@ export class App {
     const lastId = await this.deps.repo.getMeta<string>(META_LAST_DECK);
     this.installHintDismissed = !isIosSafari() || !!(await this.deps.repo.getMeta<boolean>(META_INSTALL_HINT));
     await this.selectDeck(this.decks.find((deck) => deck.id === lastId) ?? this.decks[0] ?? null);
-    // The panel lands on top of the intro already in place; the intro fades out behind it.
-    if (this.intro) {
-      const intro = this.intro;
-      this.intro = null;
-      this.stage.firstElementChild?.classList.add('no-deal');
-      intro.inert = true;
-      intro.classList.add('leaving');
-      const done = () => intro.remove();
-      Promise.all(intro.getAnimations().map((animation) => animation.finished)).then(done, done);
-      // Background tabs may never run the fade; don't leave the intro behind the panel.
-      setTimeout(done, 400);
-    }
     // Local data is on screen; the account (and its network) comes second.
     void this.account.restore();
   }
 
   get reviewing(): boolean {
     return !!this.session;
+  }
+
+  /** Animations are off (chosen in Settings, or by the system's reduced-motion setting). */
+  get instant(): boolean {
+    return this.speed === 0;
   }
 
   onReviewChange(listener: (reviewing: boolean) => void): void {
@@ -209,7 +203,7 @@ export class App {
   /** Redraw the topbar, the home panel and the desk stacks for the current deck. */
   refresh(): void {
     if (this.session) return;
-    this.deps.desk.setCounts(boxCounts(this.cards));
+    this.deps.desk.setCards(this.cards);
     this.renderTopbar();
     this.renderHome();
   }
@@ -224,6 +218,7 @@ export class App {
       this.notifyReview(false);
     });
     this.renderTopbar();
+    this.deps.setShot?.('review');
     this.notifyReview(true);
     void this.session.start();
   }
@@ -304,7 +299,7 @@ export class App {
       );
 
     this.topbar.replaceChildren(
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, t.brandMark), h('span', { class: 'brand-name' }, t.appName)),
+      h('div', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name' }, t.appName)),
       this.decks.length ? select : h('span'),
       h(
         'div',
@@ -312,12 +307,17 @@ export class App {
         syncChip,
         ...actions.map(([label, run, keys]) => h('button', { class: 'btn ghost wide-only', onclick: run }, label, keys)),
         signIn && h('button', { class: 'btn ghost wide-only', onclick: () => void account.signIn() }, t.account.signIn),
-        h('button', { class: 'btn icon wide-only', 'aria-label': t.topbar.settings, title: t.topbar.settings, onclick: () => this.settings.open() }, '⚙'),
-        h('button', { class: 'btn icon narrow-only', 'aria-label': t.topbar.menu, title: t.topbar.menu, popovertarget: 'topbar-menu' }, '⋯'),
+        h(
+          'button',
+          { class: 'btn icon wide-only', 'aria-label': t.topbar.settings, title: t.topbar.settings, onclick: () => this.settings.open() },
+          icon('settings'),
+        ),
+        h('button', { class: 'btn icon narrow-only', 'aria-label': t.topbar.menu, title: t.topbar.menu, popovertarget: 'topbar-menu' }, icon('more')),
         menu,
-        // The outermost corner: a full button on wide screens, a heart next to the menu on narrow ones.
-        !reviewing && h('a', { class: 'btn primary donate wide-only', href: '/support', title: t.topbar.donateLabel }, t.topbar.donate),
-        !reviewing && h('a', { class: 'btn icon donate narrow-only', href: '/support', 'aria-label': t.topbar.donateLabel, title: t.topbar.donateLabel }, '♥'),
+        // The outermost corner: an outlined button on wide screens, a heart next to the menu on narrow ones.
+        !reviewing && h('a', { class: 'btn outline donate wide-only', href: '/support', title: t.topbar.donateLabel }, icon('heart'), t.topbar.donate),
+        !reviewing &&
+          h('a', { class: 'btn icon donate narrow-only', href: '/support', 'aria-label': t.topbar.donateLabel, title: t.topbar.donateLabel }, icon('heart')),
       ),
     );
   }
@@ -326,6 +326,7 @@ export class App {
     this.starter?.dispose();
     this.starter = null;
     if (!this.deck) {
+      this.deps.setShot?.('home');
       this.stage.replaceChildren(this.welcomePanel());
       return;
     }
@@ -333,8 +334,10 @@ export class App {
     if (total === 0) {
       this.starter = new StarterSheet(this, this.siteLinks);
       this.stage.replaceChildren(this.starter.element);
+      this.deps.setShot?.('aside');
       return;
     }
+    this.deps.setShot?.('home');
     const due = this.dueCount;
     const counts = boxCounts(this.cards);
     const nextDue = this.cards.filter((card) => card.box !== MASTERED).reduce((min, card) => Math.min(min, card.dueDay), Infinity);
@@ -347,7 +350,7 @@ export class App {
     this.stage.replaceChildren(
       h(
         'section',
-        { class: 'home-panel' },
+        { class: due > 0 ? 'home-panel' : 'home-panel at-rest' },
         h('p', { class: 'eyebrow', dir: 'auto', lang: hasArabic(this.deck.name) ? 'ar' : undefined }, this.deck.name),
         h('h1', { class: 'home-status', 'aria-live': 'polite' }, status),
         h('p', { class: 'home-meta' }, t.home.meta(total, counts[MASTERED])),
@@ -373,8 +376,7 @@ export class App {
     return h(
       'section',
       { class: 'home-panel welcome' },
-      h('p', { class: 'eyebrow' }, t.welcome.eyebrow),
-      h('h1', { class: 'home-status' }, t.welcome.title),
+      h('h1', { class: 'home-status' }, ...wholeWords(t.welcome.title)),
       h('p', { class: 'home-meta' }, t.welcome.lede),
       h('form', { class: 'inline-form', onsubmit: create }, name, h('button', { class: 'btn primary', type: 'submit' }, t.welcome.create)),
       h('button', { class: 'btn link', onclick: () => void this.loadSample() }, t.welcome.sample),
@@ -414,6 +416,8 @@ export class App {
   }
 
   private readonly onKey = (event: KeyboardEvent): void => {
+    // The loading screen still covers the page.
+    if (this.root.closest('[inert]')) return;
     if (isTyping(event) || event.metaKey || event.ctrlKey || event.altKey || anyDialogOpen()) return;
     if (this.session) {
       this.session.handleKey(event);
@@ -430,6 +434,11 @@ export class App {
       this.openEditor();
     }
   };
+}
+
+/** Keeps hyphenated words on one line. */
+function wholeWords(text: string): Array<Node | string> {
+  return text.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? h('span', { class: 'whole' }, part) : part));
 }
 
 export function relativeDay(day: number): string {

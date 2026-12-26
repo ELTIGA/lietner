@@ -8,7 +8,7 @@ First public release, planned as 0.1.0.
 
 ### Added
 
-- **Leitner desk.** Five boxes on a three.js desk with 1/2/4/8/16-day intervals and a mastered tray. Each due card lifts out, flips, and files itself into the next box or back to box 1.
+- **Leitner desk.** Five boxes on a three.js desk with 1/2/4/8/16-day intervals and a mastered tray. The boxes climb like stairs, each in its own colour, sunlit by day and lamplit in dark mode. The desk follows the device's light or dark setting, or a choice made in Settings. Each due card is held up in front of the blurred desk, flips, and files itself into the next box or back to box 1. The last card put in each box stays readable at the front. A card climbs the boxes on a 3-second loading screen while everything the desk needs loads and renders behind it.
 - **Phones and tablets.**
   - A portrait desk layout.
   - Tap to flip, and swipe right or left to grade.

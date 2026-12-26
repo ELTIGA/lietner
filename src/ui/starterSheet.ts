@@ -6,6 +6,7 @@ import { t } from '../strings';
 import type { App } from './app';
 import { showImportPreview } from './deckEditor';
 import { h, watchKeyboardInset } from './dom';
+import { icon } from './icons';
 import { showError } from './toast';
 
 /** How long the Copy button says "Copied" before going back to its label. */
@@ -59,7 +60,7 @@ export class StarterSheet {
           title: t.starter.discard,
           onclick: () => void app.discardEmptyDeck(),
         },
-        '✕',
+        icon('close'),
       ),
       h('p', { class: 'eyebrow', dir: 'auto', lang: hasArabic(deck?.name ?? '') ? 'ar' : undefined }, deck?.name ?? ''),
       h('h1', { class: 'home-status', 'aria-live': 'polite' }, t.starter.title),

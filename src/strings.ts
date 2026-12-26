@@ -3,6 +3,7 @@
  * Interpolated strings are functions; keep sentences whole so translators can reorder them.
  */
 
+import { INTERVALS } from './domain/leitner';
 import { LIMITS } from './domain/types';
 import { isRtl } from './scene/wrap';
 
@@ -16,7 +17,6 @@ export function plural(count: number, one: string, other = `${one}s`): string {
 
 export const t = {
   appName: 'Lietner',
-  brandMark: 'L',
 
   topbar: {
     deck: 'Deck',
@@ -74,11 +74,10 @@ Reply with exactly one JSON code block in this shape, and nothing else:
   },
 
   welcome: {
-    // Matches the static intro in index.html, which this panel replaces on boot.
-    eyebrow: 'Lietner · spaced repetition',
+    // Matches the static page in index.html, which this panel replaces on boot.
     title: 'Free Leitner-system flashcards on a 3D desk',
     lede: 'A flashcard app for students 13 and up. Open source, works offline, no account needed.',
-    deckNamePlaceholder: 'Deck name, e.g. Spanish verbs',
+    deckNamePlaceholder: 'Deck name',
     deckNameLabel: 'Deck name',
     defaultDeckName: 'My first deck',
     create: 'Create deck',
@@ -109,7 +108,6 @@ Reply with exactly one JSON code block in this shape, and nothing else:
     missed: 'Missed',
     hint: 'Press any key mid-animation to skip it · ',
     hintSkip: ' skips',
-    complete: 'Session complete',
     reviewed: (count: number) => (count ? `${plural(count, 'card')} reviewed` : 'Nothing reviewed'),
     statKnew: 'Knew',
     statMissed: 'Missed',
@@ -117,15 +115,20 @@ Reply with exactly one JSON code block in this shape, and nothing else:
     next: (count: number, when: string) => `Next: ${plural(count, 'card')} ${when}`,
     backToDesk: 'Back to desk',
     undo: 'Undo',
-    graded: (box: number) => (box === 6 ? 'Mastered ★' : box === 1 ? 'Back to box 1' : `Moved to box ${box}`),
+    graded: (box: number) => (box === 6 ? 'Mastered' : box === 1 ? 'Back to box 1' : `Moved to box ${box}`),
     questionText: (front: string) => `Question: ${front}`,
     answerText: (back: string) => `Answer: ${back}`,
   },
 
   card: {
-    question: 'Q.',
-    answer: 'A.',
-    box: (box: number) => `BOX ${box}`,
+    question: 'Question',
+    answer: 'Answer',
+    box: (box: number) => `Box ${box}`,
+  },
+
+  desk: {
+    /** Painted on each block: how often its cards come due. */
+    rhythm: (box: number) => (box > INTERVALS.length ? 'mastered' : box === 1 ? 'every day' : `every ${INTERVALS[box - 1]} days`),
   },
 
   editor: {
@@ -167,6 +170,10 @@ Reply with exactly one JSON code block in this shape, and nothing else:
   settings: {
     title: 'Settings',
     close: 'Close settings',
+    theme: 'Appearance',
+    themeDevice: 'Device',
+    themeLight: 'Light',
+    themeDark: 'Dark',
     speed: 'Animation speed',
     speedNormal: 'Normal',
     speedFast: 'Fast',

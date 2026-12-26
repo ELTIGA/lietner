@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const SAMPLES = 16;
+const SAMPLES = 12;
 let patched = false;
 
 /**

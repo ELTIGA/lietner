@@ -10,6 +10,8 @@ import { Marked } from 'marked';
 import type { Plugin } from 'vite';
 import { parse as parseYaml } from 'yaml';
 
+import { injectThemeScript } from './theme.ts';
+
 export const SITE = 'https://lietner.app';
 
 const AUTHOR = { '@type': 'Person', name: 'Ahmed Eltigani', url: 'https://ahmedeltigani.com' };
@@ -132,10 +134,10 @@ export function contentPages(pages: ContentPage[]): Plugin {
         res.end(await server.transformIndexHtml(`/${path}`, htmlFor(entry)));
       });
     },
-    // The hand-written pages mark where their footer lists the guides.
+    // Every page applies the reader's light or dark choice; the hand-written ones also mark where their footer lists the guides.
     transformIndexHtml(html) {
-      const links = pages.map((page) => `<a href="/${page.slug}">${escapeHtml(navLabel(page))}</a>`).join(' · ');
-      return html.replace('<!-- guide-links -->', links ? `<nav class="guide-links" aria-label="Guides">${links}</nav>` : '');
+      const links = pages.map((page) => `<a href="/${page.slug}">${escapeHtml(navLabel(page))}</a>`).join('\n');
+      return injectThemeScript(html).replace('<!-- guide-links -->', links ? `<nav class="guide-links" aria-label="Guides">${links}</nav>` : '');
     },
     generateBundle() {
       for (const [fileName, file] of Object.entries(files())) this.emitFile({ type: 'asset', fileName, source: file.body });
@@ -163,7 +165,11 @@ function renderPage(page: ContentPage, pages: ContentPage[]): string {
         </ol>
       </section>`
     : '';
-  const body = (marked.parse(page.markdown) as string).replaceAll('<table>', '<div class="table-scroll"><table>').replaceAll('</table>', '</table></div>');
+  const body = (marked.parse(page.markdown) as string)
+    .replaceAll('<table>', '<div class="table-scroll"><table>')
+    .replaceAll('</table>', '</table></div>')
+    // A row that starts with a box number gets that box's paint.
+    .replace(/<tr>\s*<td>([1-5]|★)<\/td>/g, (_, box) => `<tr>\n<td><span class="box-chip" data-box="${box === '★' ? 6 : box}">${box}</span></td>`);
 
   return document({
     title: page.title,
@@ -192,8 +198,7 @@ function renderNotFound(pages: ContentPage[]): string {
     description: 'This page does not exist. Open Lietner or read a guide to the Leitner system.',
     head: '<meta name="robots" content="noindex" />',
     main: `<h1>This card isn’t in any box.</h1>
-      <p>The page you asked for doesn’t exist, or it moved. Try one of these instead.</p>
-      <p><a class="btn" href="/">Open Lietner</a></p>`,
+      <p>The page you asked for doesn’t exist, or it moved. The app and the guides are still where they were.</p>`,
     pages,
   });
 }
@@ -236,7 +241,9 @@ function document({ title, description, canonical, head, main, pages, current }:
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${SITE}/og.jpg" />
     ${head}
-    <meta name="theme-color" content="#15110e" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e4e8ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2a3560" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
@@ -244,7 +251,7 @@ function document({ title, description, canonical, head, main, pages, current }:
   </head>
   <body>
     <main class="page">
-      <a class="back" href="/"><span aria-hidden="true">L</span>Lietner</a>
+      <a class="back" href="/"><svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect data-box="1" x="0" y="21" width="6" height="9"/><rect data-box="2" x="6" y="16.5" width="6" height="13.5"/><rect data-box="3" x="12" y="12" width="6" height="18"/><rect data-box="4" x="18" y="7.5" width="6" height="22.5"/><rect data-box="5" x="24" y="3" width="6" height="27"/></svg>Lietner</a>
       ${main}
       <aside class="cta" aria-label="Try Lietner">
         <p><strong>Lietner</strong> is a free Leitner-system flashcard app on a 3D desk. It works offline, needs no account, and is open source.</p>

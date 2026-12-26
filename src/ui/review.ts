@@ -1,6 +1,6 @@
 import { today } from '../domain/day';
 import { sessionQueue } from '../domain/leitner';
-import type { Card } from '../domain/types';
+import type { Box, Card } from '../domain/types';
 import { MASTERED } from '../domain/types';
 import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
@@ -8,6 +8,7 @@ import type { App } from './app';
 import { relativeDay } from './app';
 import { h, kbd, shortcutKey } from './dom';
 import type { SwipeTarget } from './gestures';
+import { icon } from './icons';
 import type { ToastHandle } from './toast';
 import { showToast } from './toast';
 
@@ -188,7 +189,9 @@ export class ReviewSession implements SwipeTarget {
     if (updated.box === MASTERED) this.stats.mastered++;
     this.index++;
     this.offerUndo({ previous, graded: updated, knew });
-    await actor.file(updated.box, knew);
+    // The card flies through where the buttons are.
+    this.hud.classList.add('filing');
+    await actor.file(updated, knew);
     await this.next();
   }
 
@@ -196,6 +199,7 @@ export class ReviewSession implements SwipeTarget {
     this.last = last;
     this.undoToast?.dismiss();
     this.undoToast = showToast(t.review.graded(last.graded.box), {
+      box: last.graded.box,
       duration: UNDO_WINDOW_MS,
       action: { label: t.review.undo, onClick: () => this.undo() },
     });
@@ -222,11 +226,12 @@ export class ReviewSession implements SwipeTarget {
       // The next card may already be out: put it back in its box first.
       if (this.current) {
         actor.hide();
-        desk.setCount(this.current.box, desk.count(this.current.box) + 1);
+        desk.putBack(this.current);
       }
       if (this.ended) {
         this.ended = false;
         this.summaryShown = false;
+        this.app.deps.setShot?.('review');
         actor.shouldSkip = () => this.pending > 0;
       }
       this.index = Math.max(0, this.index - 1);
@@ -243,13 +248,29 @@ export class ReviewSession implements SwipeTarget {
     const progress = h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': this.index });
     progress.style.setProperty('--progress', `${(this.index / Math.max(total, 1)) * 100}%`);
 
+    // Each answer wears the colour of the box it sends the card to.
+    const box = this.current?.box ?? 1;
+    const up = Math.min(box + 1, MASTERED) as Box;
     const controls = this.revealed
       ? [
-          h('button', { class: 'btn miss large', onclick: () => void this.enqueue(() => this.grade(false)) }, t.review.missed, kbd('F', '←')),
-          h('button', { class: 'btn know large', onclick: () => void this.enqueue(() => this.grade(true)) }, t.review.knew, kbd('J', '→')),
+          h(
+            'button',
+            { class: 'btn miss large', dataset: { box: '1' }, onclick: () => void this.enqueue(() => this.grade(false)) },
+            boxChip(1),
+            t.review.missed,
+            kbd('F', '←'),
+          ),
+          h(
+            'button',
+            { class: 'btn know large', dataset: { box: String(up) }, onclick: () => void this.enqueue(() => this.grade(true)) },
+            boxChip(up),
+            t.review.knew,
+            kbd('J', '→'),
+          ),
         ]
       : [h('button', { class: 'btn primary large', onclick: () => void this.enqueue(() => this.reveal()) }, t.review.showAnswer, kbd('Space'))];
 
+    this.hud.classList.remove('filing');
     this.hud.replaceChildren(
       h(
         'div',
@@ -258,8 +279,8 @@ export class ReviewSession implements SwipeTarget {
         progress,
         h('button', { class: 'btn ghost small', onclick: () => this.end() }, t.review.end, kbd('Esc')),
       ),
-      h('span', { class: 'swipe-edge missed', 'aria-hidden': 'true' }, t.review.missed),
-      h('span', { class: 'swipe-edge knew', 'aria-hidden': 'true' }, t.review.knew),
+      h('span', { class: 'swipe-edge missed', dataset: { box: '1' }, 'aria-hidden': 'true' }, boxChip(1), t.review.missed),
+      h('span', { class: 'swipe-edge knew', dataset: { box: String(up) }, 'aria-hidden': 'true' }, boxChip(up), t.review.knew),
       h('div', { class: 'review-controls' }, ...controls),
       h('p', { class: 'review-hint' }, t.review.hint, kbd('S'), t.review.hintSkip),
     );
@@ -275,7 +296,9 @@ export class ReviewSession implements SwipeTarget {
   }
 
   private showSummary(): void {
+    this.hud.classList.remove('filing');
     this.app.deps.actor.hide();
+    this.app.deps.setShot?.('done');
     const reviewed = this.stats.knew + this.stats.missed;
     const day = today();
     const upcoming = this.app.cards.filter((card) => card.box !== MASTERED && card.dueDay > day);
@@ -287,7 +310,6 @@ export class ReviewSession implements SwipeTarget {
       h(
         'div',
         { class: 'summary' },
-        h('p', { class: 'eyebrow' }, t.review.complete),
         h('h2', {}, t.review.reviewed(reviewed)),
         h(
           'dl',
@@ -315,7 +337,7 @@ export class ReviewSession implements SwipeTarget {
     // Let an in-flight grade finish saving so the summary counts it.
     void this.chain.then(() => {
       // Return the unreviewed card to its stack before summarizing.
-      if (this.current) this.app.deps.desk.setCount(this.current.box, this.app.deps.desk.count(this.current.box) + 1);
+      if (this.current) this.app.deps.desk.putBack(this.current);
       this.showSummary();
     });
   }
@@ -327,6 +349,11 @@ export class ReviewSession implements SwipeTarget {
     this.app.deps.actor.hide();
     this.onExit();
   }
+}
+
+/** The destination's number, as painted on its block. */
+function boxChip(box: Box): HTMLElement {
+  return h('span', { class: 'box-chip', 'aria-hidden': 'true' }, box === MASTERED ? icon('star') : String(box));
 }
 
 function stat(label: string, value: number, tone: string): HTMLElement {

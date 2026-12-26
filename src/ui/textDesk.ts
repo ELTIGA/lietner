@@ -1,10 +1,12 @@
 import gsap from 'gsap';
 
+import { boxCounts } from '../domain/leitner';
 import type { Box, Card } from '../domain/types';
 import { MASTERED } from '../domain/types';
 import type { AnimationSpeed, CardView, DeskView } from '../scene/views';
 import { t } from '../strings';
 import { h, syncArabicLang } from './dom';
+import { icon } from './icons';
 
 const BOXES: Box[] = [1, 2, 3, 4, 5, MASTERED];
 const DURATION = { draw: 0.3, flip: 0.3, file: 0.35, settle: 0.25, follow: 0.1 } as const;
@@ -19,17 +21,23 @@ export class TextDesk implements DeskView {
     for (const box of BOXES) {
       const cell = h(
         'div',
-        { class: `text-box b${box}` },
-        h('span', { class: 'text-box-label' }, box === MASTERED ? '★' : String(box)),
+        { class: `text-box b${box}`, dataset: { box: String(box) } },
+        h('span', { class: 'text-box-label' }, box === MASTERED ? icon('star') : String(box)),
         h('span', { class: 'text-box-count' }, '0'),
+        h('span', { class: 'text-box-rhythm' }, t.desk.rhythm(box)),
       );
       this.cells.set(box, cell);
       this.element.append(cell);
     }
   }
 
-  setCounts(counts: Record<Box, number>): void {
+  setCards(cards: Card[]): void {
+    const counts = boxCounts(cards);
     for (const box of BOXES) this.setCount(box, counts[box]);
+  }
+
+  putBack(card: Card): void {
+    this.setCount(card.box, this.count(card.box) + 1);
   }
 
   setCount(box: Box, count: number): void {
@@ -102,7 +110,7 @@ export class TextCard implements CardView {
     return this.run(timeline);
   }
 
-  file(to: Box, _knew: boolean): Promise<void> {
+  file({ box: to }: Card, _knew: boolean): Promise<void> {
     this.dragFollow?.tween.kill();
     this.dragFollow = null;
     const card = this.element.getBoundingClientRect();
@@ -154,7 +162,8 @@ export class TextCard implements CardView {
     if (!this.card) return;
     const content = this.flipped ? this.card.back : this.card.front;
     this.element.classList.toggle('back', this.flipped);
-    this.label.textContent = `${this.flipped ? t.card.answer : t.card.question} ${t.card.box(this.card.box)}`;
+    this.element.dataset.box = String(this.card.box);
+    this.label.replaceChildren(h('span', {}, this.flipped ? t.card.answer : t.card.question), h('span', {}, t.card.box(this.card.box)));
     this.text.textContent = content;
     syncArabicLang(this.text, content);
   }

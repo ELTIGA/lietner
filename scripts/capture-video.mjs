@@ -45,29 +45,27 @@ const OVERLAY_CSS = `
   }
   .demo-ring {
     position: fixed; z-index: 2147483646; pointer-events: none; width: 44px; height: 44px;
-    margin: -22px 0 0 -22px; border-radius: 50%; border: 2px solid var(--paper); opacity: 0;
+    margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid var(--fg); opacity: 0;
   }
   .demo-caption {
-    position: fixed; left: 50%; top: 58px; z-index: 2147483640; pointer-events: none;
-    transform: translateX(-50%); white-space: nowrap; opacity: 0;
-    font-family: var(--font-display); font-size: 30px; font-weight: 600; letter-spacing: -0.01em;
-    color: var(--paper); padding: 10px 26px; border-radius: 999px;
-    background: rgba(21, 17, 14, 0.78); box-shadow: var(--shadow); backdrop-filter: blur(6px);
+    position: fixed; left: 760px; top: 96px; z-index: 2147483640; pointer-events: none;
+    width: 460px; opacity: 0; text-wrap: balance;
+    font-family: var(--font); font-size: 46px; font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; color: var(--fg);
   }
-  .demo-caption em { font-style: italic; color: var(--brass); }
+  /* During a review the card fills the middle, so captions run along the desk's edge. */
+  .review-hint { display: none !important; }
+  .demo-caption.low {
+    left: 0; top: auto; bottom: 20px; width: 100%; text-align: center; font-size: 34px; letter-spacing: -0.02em;
+  }
   .demo-card {
     position: fixed; inset: 0; z-index: 2147483645; pointer-events: none;
-    display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center;
-    background: radial-gradient(ellipse at 50% 40%, #2a1f17 0%, var(--room) 70%);
+    display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center;
+    background: var(--wall); color: var(--fg); font-family: var(--font);
   }
-  .demo-card img { width: 112px; height: 112px; }
-  .demo-card h1 { margin: 0; font-family: var(--font-display); font-size: 84px; font-weight: 600; letter-spacing: -0.02em; color: var(--paper); }
-  .demo-card p { margin: 0; font-family: var(--font-display); font-size: 32px; color: var(--paper-2); }
-  .demo-card .demo-meta { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
-  .demo-card .demo-url {
-    margin-top: 10px; font-family: var(--font-mono); font-size: 26px; color: var(--stamp-ink);
-    background: var(--stamp); padding: 10px 26px; border-radius: var(--radius);
-  }
+  .demo-card img { width: 128px; height: 128px; }
+  .demo-card h1 { margin: 0; font-size: 104px; font-weight: 700; line-height: 1.1; letter-spacing: -0.045em; }
+  .demo-card p { margin: 0; font-size: 30px; color: var(--fg-soft); }
+  .demo-card .demo-url { margin-top: 18px; font-weight: 600; color: var(--wall); background: var(--fg); padding: 12px 30px; border-radius: 14px; }
 `;
 
 const CURSOR_SVG = `<svg class="demo-cursor" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg"><path d="M4 2 L4 21 L9 16.5 L12.5 24 L16 22.5 L12.6 15.2 L19.5 15 Z" fill="#fff" stroke="#15110e" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
@@ -77,14 +75,15 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const ffmpeg = spawn(
   process.env.FFMPEG ?? 'ffmpeg',
   // biome-ignore format: one flag per pair reads better
-  ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
+  ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', String(FPS), out],
   { stdio: ['pipe', 'inherit', 'inherit'] },
 );
 const encoded = new Promise((resolve, reject) => ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}`)))));
 await mkdir('docs', { recursive: true });
 
-const browser = await chromium.launch();
+// The desk is drawn on the GPU where there is one: software WebGL works too, only slower.
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
 await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 const page = await context.newPage();
@@ -92,7 +91,7 @@ const start = new Date('2026-10-12T09:00:00');
 await page.clock.install({ time: start });
 await page.goto(url);
 await page.clock.pauseAt(new Date(start.getTime() + 10_000));
-for (let i = 0; i < 100 && !(await page.locator('.home-panel').isVisible()); i++) await page.clock.runFor(100);
+for (let i = 0; i < 100 && (await page.locator('#loader').count()); i++) await page.clock.runFor(100);
 await page.addStyleTag({ content: OVERLAY_CSS });
 const logo = await page.evaluate(() => fetch('/logo.svg').then((response) => response.text()));
 await page.evaluate(
@@ -130,8 +129,8 @@ async function frame() {
       }
     }
   }, FRAME_MS);
-  const png = await page.screenshot();
-  if (!ffmpeg.stdin.write(png)) await new Promise((resolve) => ffmpeg.stdin.once('drain', resolve));
+  const image = await page.screenshot({ type: 'jpeg', quality: 96 });
+  if (!ffmpeg.stdin.write(image)) await new Promise((resolve) => ffmpeg.stdin.once('drain', resolve));
   frames++;
 }
 
@@ -200,16 +199,21 @@ async function click(locator, { travel = 0.6, after = 0 } = {}) {
   await hold(after);
 }
 
-async function caption(html) {
+async function caption(html, { low = false } = {}) {
   const visible = await page.evaluate(() => Number(document.querySelector('.demo-caption').style.opacity || 0) > 0);
   if (visible) await fade('.demo-caption', 1, 0, 0.25);
-  await page.evaluate((text) => {
-    document.querySelector('.demo-caption').innerHTML = text;
-  }, html);
+  await page.evaluate(
+    ({ html, low }) => {
+      const element = document.querySelector('.demo-caption');
+      element.innerHTML = html;
+      element.classList.toggle('low', low);
+    },
+    { html, low },
+  );
   await tween(0.35, ({ t }) => {
     const element = document.querySelector('.demo-caption');
     element.style.opacity = String(t);
-    element.style.transform = `translateX(-50%) translateY(${(1 - t) * 10}px)`;
+    element.style.transform = `translateY(${(1 - t) * 12}px)`;
   });
 }
 
@@ -222,7 +226,6 @@ await fade('#demo-title', 1, 0, 0.7);
 await fade('.demo-cursor', 0, 1, 0.3);
 
 // 2. Let an AI write the cards.
-await caption('Let <em>any AI</em> write your cards');
 const deckName = page.getByRole('textbox', { name: 'Deck name' });
 await click(deckName, { travel: 0.8 });
 for (const character of 'Cell Biology') {
@@ -231,25 +234,29 @@ for (const character of 'Cell Biology') {
   await frame();
 }
 await hold(0.3);
-await click(page.getByRole('button', { name: 'Create deck' }), { after: 0.9 });
+await click(page.getByRole('button', { name: 'Create deck' }), { after: 0.5 });
+// Captions sit on the bare wall, so they wait until the camera has stepped back from the headline shot.
+await caption('Let any AI write your cards');
 await click(page.getByRole('button', { name: 'Copy prompt' }), { after: 1.0 });
 const paste = page.getByRole('textbox', { name: 'Cards from your AI' });
 await click(paste, { travel: 0.5 });
 await caption('Paste its reply. Deck done.');
 await page.keyboard.insertText(AI_REPLY);
 await hold(1.0);
+await fade('.demo-caption', 1, 0, 0.25);
 await click(page.getByRole('button', { name: 'Import cards' }), { after: 1.3 });
 
 // 3. Review on the desk.
-await caption('Review on a <em>3D desk</em>');
-await click(page.getByRole('button', { name: /Start review/ }), { after: 1.1 });
+await click(page.getByRole('button', { name: /Start review/ }), { after: 0.4 });
+await caption('Review on a 3D desk', { low: true });
+await hold(0.6);
 await click(page.getByRole('button', { name: /Show answer/ }), { after: 1.0 });
-await caption('Knew it? It climbs a box.');
+await caption('Knew it? It climbs a box.', { low: true });
 await click(page.getByRole('button', { name: /Knew it/ }), { after: 1.6 });
 await click(page.getByRole('button', { name: /Show answer/ }), { after: 0.9 });
-await caption('Missed? Back to box 1.');
+await caption('Missed? Back to box 1.', { low: true });
 await click(page.getByRole('button', { name: /Missed/ }), { after: 1.6 });
-await caption('Every box comes due later: <em>1, 2, 4, 8, 16 days</em>');
+await caption('Every box comes due later: 1, 2, 4, 8, 16 days', { low: true });
 await click(page.getByRole('button', { name: /Show answer/ }), { after: 0.7 });
 await click(page.getByRole('button', { name: /Knew it/ }), { after: 1.6 });
 await moveTo(1180, 640, 0.5);

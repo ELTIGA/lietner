@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://lietner.app/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A flashcard lifted out of the first of five wooden Leitner boxes on a walnut desk" />
+    <meta property="og:image:alt" content="Five lacquered Leitner boxes in red, yellow, green, sky and blue climb like stairs across a sunlit desk to a white mastered tray" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Lietner: Leitner-system flashcards on a 3D desk" />
     <meta name="twitter:description" content="Free, open-source Leitner flashcards on a 3D desk. Works offline, optional sync." />
@@ -79,34 +79,47 @@
         ]
       }
     </script>
-    <meta name="theme-color" content="#15110e" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e4e8ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c2650" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Lietner" />
+    <!-- Linked here, not imported in main.ts: the dev server adds imported CSS only once scripts run, after the bare page has painted. -->
+    <link rel="stylesheet" href="/src/fonts.css" />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <!-- Covers the page until the desk is ready (src/ui/loader.ts): a card climbs the boxes. Styles: "Loader" in style.css. -->
+    <div id="loader" class="loader" role="status">
+      <span class="sr-only">Setting up the desk…</span>
+      <div class="loader-stairs" aria-hidden="true">
+        <span class="loader-card"><i></i></span>
+        <b data-box="1">1</b><b data-box="2">2</b><b data-box="3">3</b><b data-box="4">4</b><b data-box="5">5</b>
+        <b data-box="6"><svg viewBox="0 0 24 24" width="24" height="24"><path d="m12 2 3 6.6 7.2.8-5.4 4.8 1.5 7L12 17.6l-6.3 3.6 1.5-7L1.8 9.4 9 8.6z" /></svg></b>
+      </div>
+    </div>
     <div id="scene" aria-hidden="true"></div>
     <div id="app">
-      <!-- What visitors and crawlers see before the app boots. App.start() swaps it for the live panel and
-           moves #site-links into that panel (src/ui/app.ts). Keep the copy in step with t.welcome. -->
+      <!-- What crawlers and visitors without JavaScript get; everyone else sees the loader meanwhile. App swaps it for the
+           live panel and moves #site-links into that panel (src/ui/app.ts). Keep the copy in step with t.welcome. -->
       <section class="intro-panel" aria-labelledby="intro-title">
-        <p class="eyebrow">Lietner · spaced repetition</p>
-        <h1 id="intro-title" class="intro-title">Free Leitner-system flashcards on a 3D desk</h1>
+        <h1 id="intro-title" class="intro-title">Free <span class="whole">Leitner-system</span> flashcards on a 3D desk</h1>
         <p class="intro-lede">
-          Lietner is a flashcard app that runs the Leitner system on a wooden desk in your browser. It is made for
+          Lietner is a flashcard app that runs the Leitner system, a simple kind of spaced repetition, on a wooden desk in your browser. It is made for
           students 13 and up, it is free and open source, it works offline, and you don’t need an account.
         </p>
+        <button class="btn primary large intro-start" type="button">Start studying</button>
+        <noscript><p class="intro-note">Lietner runs in your browser and needs JavaScript turned on.</p></noscript>
         <h2 class="intro-heading">How it works</h2>
         <ol class="intro-steps">
           <li>Your cards sit in five boxes. Box 1 comes due every day, then boxes 2 to 5 every 2, 4, 8 and 16 days.</li>
           <li><strong>Knew it</strong> moves a card up one box, so you see it less often.</li>
           <li><strong>Missed</strong> sends it back to box 1, due again tomorrow.</li>
         </ol>
-        <button class="btn primary large intro-start" type="button">Start studying</button>
-        <noscript><p class="intro-note">Lietner runs in your browser and needs JavaScript turned on.</p></noscript>
         <p class="intro-note">Lietner is the app; the Leitner system is the study method it’s built on.</p>
         <nav id="site-links" class="panel-links" aria-label="About Lietner">
           <!-- guide-links -->
@@ -115,6 +128,7 @@
             <a href="/terms">Terms</a>
             <a href="https://github.com/ELTIGA/lietner" target="_blank" rel="noopener">Source on GitHub</a>
             <a href="/support">Support</a>
+            <a class="guides-short" href="/leitner-system">Guides</a>
           </p>
           <p class="panel-credit">Built with love by <a href="https://ahmedeltigani.com" target="_blank" rel="noopener">Ahmed Eltigani</a></p>
         </nav>

@@ -1,0 +1,20 @@
+{
+  "card": { "width": 1.16, "height": 0.714, "depth": 0.012 },
+  "tower": { "width": 1.5, "depth": 1.25, "wall": 0.09, "well": 0.36, "tray": 0.07, "bevel": 0.035, "notch": 0.25 },
+  "heights": [0.84, 1.3, 1.76, 2.22, 2.68, 3.14],
+  "colors": ["#d8381f", "#f7a90a", "#17864c", "#2f9fe0", "#2b3fae", "#f3f1ec"],
+  "landscape": {
+    "wallZ": -1.75,
+    "deskFront": 7,
+    "halfWidth": 11,
+    "wallHeight": 9,
+    "positions": [[-3.9, 0], [-2.34, 0], [-0.78, 0], [0.78, 0], [2.34, 0], [3.9, 0]]
+  },
+  "portrait": {
+    "wallZ": -3.1,
+    "deskFront": 7,
+    "halfWidth": 8,
+    "wallHeight": 11,
+    "positions": [[-0.78, 1.31], [0.78, 1.31], [-0.78, 0], [0.78, 0], [-0.78, -1.31], [0.78, -1.31]]
+  }
+}

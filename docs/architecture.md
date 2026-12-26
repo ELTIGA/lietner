@@ -54,15 +54,30 @@ flowchart LR
 ## Rendering (`src/scene`)
 
 - `Stage` owns the renderer, the camera and the layout:
-  - **Layout.** It picks a landscape or portrait camera rig by aspect ratio. Portrait screens get the boxes in two rows and a narrower field of view.
+  - **Layout.** It picks a landscape, short (phones on their side) or portrait framing. Portrait screens get the boxes in two columns.
+  - **Shots.** `setShot()` moves the camera between `home`, `aside` (beside the starter sheet) and `review`.
+  - **Focus.** `focusOn()` names the card being read. `Backdrop` blurs the room behind it and draws the card on top, sharp. While only the card moves, the blurred room is reused.
+  - **Loader.** `index.html` holds a loading screen in plain HTML and CSS: a card climbing the six boxes. It covers the static page (what crawlers and visitors without JavaScript get) for 3 seconds, one whole climb, or longer if the desk isn't ready; then `src/ui/loader.ts` clears it as the 3D boxes rise. Meanwhile `Stage.rehearse()` draws an unseen frame of a review, so every shader and texture is on the GPU, and the other theme, the other screen orientation and the offline cache are fetched. The page behind stays `inert`. With reduced motion the loader is a still picture and clears as soon as the desk is ready. It gives way by itself after 20 seconds if the app never starts.
   - **Render on demand.** It draws a frame only while something animates or the layout changes.
-  - **Quality.** Phones cap the device pixel ratio at 1.5. If frames run slow, quality drops automatically.
-- `Desk` builds the walnut desk, the five boxes, the mastered tray and the card stacks.
+  - **Quality.** Phones cap the device pixel ratio at 1.75. If frames run slow, quality drops automatically.
+- `Desk` builds the room, the five boxes, the mastered tray and the card stacks from the baked assets below. `setCards()` fills the boxes. The card that changed last stands at the front of its box with its question on it; the ones behind it show only their stripe, 14 at most. A filed card hands its face over to the box, so its text never blinks out. Boxes get taller from 1 to 5, so a card that is known climbs.
+- `theme.ts` holds the day and night lighting. The scene and the CSS follow the choice in `src/theme.ts`: the device's setting unless the reader pinned light or dark in Settings. `build/theme.ts` puts a small inline script in every page, so a pinned theme is there from the first paint. If you edit that script, update its hash in `vercel.json`.
+- `deskLayout.json` holds the box sizes, positions and colours. Both the app and the Blender script read it. `src/tokens.css` repeats the colours for CSS, and `src/tokens.test.ts` fails if the two disagree.
 - `CardActor` animates the card under review with GSAP timelines: draw, flip, file into a box, and follow a swipe. Every animation can be fast-forwarded with `finish()`.
 - `textures.ts` draws card faces on a canvas:
   - Text wraps with `Intl.Segmenter`, so Chinese, Japanese and Thai break at word boundaries.
   - Right-to-left text lays out right to left.
 - The UI only talks to the scene through the `DeskView` and `CardView` interfaces in `views.ts`. Without WebGL, `src/ui/textDesk.ts` implements the same interfaces in plain DOM (text mode). The review flow is identical in both modes.
+
+### Desk assets
+
+`src/scene/assets/` is generated. To change the desk's shape or lighting, edit `deskLayout.json` or `assets/blender/build_desk.py` and run the scripts in `assets/blender/`:
+
+- `build_desk.py` models the boxes and room in Blender and bakes their soft light with Cycles, once per layout.
+- `pack_light.py` packs the bakes into small WebP lightmaps.
+- `pack_textures.py` makes the oak texture and the window and lamp light patterns.
+
+At run time there is one real light, a spotlight that throws the window pattern and the shadows of moving cards. Everything else is in the lightmaps, and the shadow map redraws only when a card moves.
 
 ## Sync (`src/sync` and `supabase/`)
 
@@ -106,7 +121,7 @@ There is no realtime connection and no polling. While the backend is unreachable
 ## Offline and installation
 
 - `vite-plugin-pwa` generates a Workbox service worker. It precaches the app shell, every app chunk except the sign-in SDK, and the Latin and Arabic font subsets. Guest mode works fully offline.
-- The fonts (Fraunces, Noto Naskh Arabic, IBM Plex Sans, IBM Plex Sans Arabic and IBM Plex Mono) are self-hosted through Fontsource. The app makes no Google Fonts requests.
+- The fonts (Readex Pro for the interface and cards, Noto Naskh Arabic for Arabic card text) are self-hosted through Fontsource. The app makes no Google Fonts requests.
 - When a new version is ready, a toast offers a reload. It never appears during a review.
 
 ## Telemetry and privacy (`src/telemetry`)

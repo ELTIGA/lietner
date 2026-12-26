@@ -17,7 +17,9 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://lietner.app/og.jpg" />
-    <meta name="theme-color" content="#15110e" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e4e8ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2a3560" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
@@ -25,16 +27,12 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Lietner home">
-        <span class="brand-mark" aria-hidden="true">L</span>
-        <span class="brand-name">Lietner</span>
-      </a>
+      <a class="back" href="/" aria-label="Lietner home"><svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect data-box="1" x="0" y="21" width="6" height="9"/><rect data-box="2" x="6" y="16.5" width="6" height="13.5"/><rect data-box="3" x="12" y="12" width="6" height="18"/><rect data-box="4" x="18" y="7.5" width="6" height="22.5"/><rect data-box="5" x="24" y="3" width="6" height="27"/></svg>Lietner</a>
       <a class="btn primary" href="https://gogetfunding.com/keep-lietner-running/" target="_blank" rel="noopener">Donate</a>
     </header>
 
     <main>
       <article class="sheet">
-        <p class="eyebrow">Fundraiser · Keep it free</p>
         <h1>Keep Lietner free for every student, forever.</h1>
         <p class="lede">
           I built a flashcard app when I should have been studying. Now I'd like to keep it free, ad-free and online for anyone who needs it.
@@ -58,11 +56,11 @@
           Cards you miss go straight back to box 1.
         </p>
         <ol class="boxes" aria-label="Review interval for each box">
-          <li class="box full"><span class="label">1<small>1 day</small></span></li>
-          <li class="box full"><span class="label">2<small>2 days</small></span></li>
-          <li class="box"><span class="label">3<small>4 days</small></span></li>
-          <li class="box"><span class="label">4<small>8 days</small></span></li>
-          <li class="box"><span class="label">5<small>16 days</small></span></li>
+          <li class="box full" data-box="1"><span class="label">1<small>1 day</small></span></li>
+          <li class="box full" data-box="2"><span class="label">2<small>2 days</small></span></li>
+          <li class="box" data-box="3"><span class="label">3<small>4 days</small></span></li>
+          <li class="box" data-box="4"><span class="label">4<small>8 days</small></span></li>
+          <li class="box" data-box="5"><span class="label">5<small>16 days</small></span></li>
         </ol>
         <p class="hint">What you know fades into the background. What you keep forgetting shows up until it sticks.</p>
 
@@ -74,10 +72,10 @@
 
         <h2>My promise</h2>
         <ul class="promises">
-          <li><span class="tick" aria-hidden="true">✓</span> It is free, and it will always be free.</li>
-          <li><span class="tick" aria-hidden="true">✓</span> It will never have ads.</li>
-          <li><span class="tick" aria-hidden="true">✓</span> No account needed. Your cards stay on your device unless you choose to sync.</li>
-          <li><span class="tick" aria-hidden="true">✓</span> Open source (MIT), so anyone can check what it does.</li>
+          <li>It is free, and it will always be free.</li>
+          <li>It will never have ads.</li>
+          <li>No account needed. Your cards stay on your device unless you choose to sync.</li>
+          <li>Open source (MIT), so anyone can check what it does.</li>
         </ul>
         <p class="typo">Yes, the method is spelled Leitner and I spelled the app Lietner. It's a typo I've decided to keep.</p>
 

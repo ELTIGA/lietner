@@ -3,15 +3,35 @@ import { exportBackup, importBackup, parseBackup } from '../data/backup';
 import type { Database } from '../data/db';
 import type { AnimationSpeed } from '../scene/views';
 import { t } from '../strings';
+import type { ThemeChoice } from '../theme';
+import { setTheme, themeChoice } from '../theme';
 import type { App } from './app';
 import { confirmDialog } from './dialog';
 import { downloadText, h, kbd } from './dom';
+import { icon } from './icons';
+
+const THEMES: Array<[ThemeChoice, string]> = [
+  ['device', t.settings.themeDevice],
+  ['light', t.settings.themeLight],
+  ['dark', t.settings.themeDark],
+];
 
 const SPEEDS: Array<[AnimationSpeed, string]> = [
   [1, t.settings.speedNormal],
   [2, t.settings.speedFast],
   [0, t.settings.speedInstant],
 ];
+
+/** A row of radio buttons drawn as one control; a choice applies at once. */
+function segmented<T>(name: string, label: string, options: Array<[T, string]>, current: T, onChoose: (value: T) => void): HTMLElement {
+  return h(
+    'div',
+    { class: 'segmented', role: 'radiogroup', 'aria-label': label },
+    ...options.map(([value, text]) =>
+      h('label', {}, h('input', { type: 'radio', name, checked: value === current, onchange: () => onChoose(value) }), h('span', {}, text)),
+    ),
+  );
+}
 
 /** Downloads every live deck and card as a JSON backup file. */
 export async function downloadBackup(db: Database): Promise<Backup> {
@@ -77,24 +97,6 @@ export class SettingsDialog {
   private render(): void {
     this.accountBox.replaceChildren(...this.accountSection());
     const status = h('p', { class: 'hint', 'aria-live': 'polite' });
-    const speedGroup = h(
-      'div',
-      { class: 'segmented', role: 'radiogroup', 'aria-label': t.settings.speed },
-      ...SPEEDS.map(([speed, label]) =>
-        h(
-          'label',
-          {},
-          h('input', {
-            type: 'radio',
-            name: 'speed',
-            checked: this.app.speed === speed,
-            onchange: () => void this.app.setSpeed(speed),
-          }),
-          h('span', {}, label),
-        ),
-      ),
-    );
-
     const exportJson = async () => {
       const backup = await downloadBackup(this.app.deps.db);
       status.textContent = t.settings.exported(backup.decks.length, backup.cards.length);
@@ -130,10 +132,12 @@ export class SettingsDialog {
           'div',
           { class: 'drawer-head' },
           h('h2', {}, t.settings.title),
-          h('button', { class: 'btn icon', 'aria-label': t.settings.close, value: 'close' }, '✕'),
+          h('button', { class: 'btn icon', 'aria-label': t.settings.close, value: 'close' }, icon('close')),
         ),
+        h('h3', {}, t.settings.theme),
+        segmented('theme', t.settings.theme, THEMES, themeChoice(), setTheme),
         h('h3', {}, t.settings.speed),
-        speedGroup,
+        segmented('speed', t.settings.speed, SPEEDS, this.app.speed, (speed) => void this.app.setSpeed(speed)),
         this.accountBox,
         h('h3', {}, t.settings.backup),
         h('p', { class: 'hint' }, this.app.account.user ? t.settings.backupHintSignedIn : t.settings.backupHint),

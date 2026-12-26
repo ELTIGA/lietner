@@ -1,25 +1,33 @@
+import gsap from 'gsap';
 import * as THREE from 'three';
 
-import type { Box } from '../domain/types';
+import type { Box, Card } from '../domain/types';
 import { MASTERED } from '../domain/types';
-import { canvasTexture, drawBoxLabel, maxTextureAnisotropy, woodTexture } from './textures';
+import roomLightLandscape from './assets/light-room-landscape.webp?url';
+import roomLightPortrait from './assets/light-room-portrait.webp?url';
+import towerLightLandscape from './assets/light-towers-landscape.webp?url';
+import towerLightPortrait from './assets/light-towers-portrait.webp?url';
+import oakUrl from './assets/oak.webp?url';
+import { cardGeometry } from './cardGeometry';
+import { loadTowers, TOWER_SCALE } from './deskMesh';
+import { BOXES, CARD_SIZE, PAINT, roomSize, TOWER, towerHeight, towerPosition } from './layout';
+import { bakedMaterial, paperMaterial } from './materials';
+import { blankTexture, canvasTexture, drawBoxLabel, drawCardFace, LABEL_SIZE, maxTextureAnisotropy, stripeTexture } from './textures';
 import type { DeskView, LayoutMode } from './views';
-import type { WoodMaps } from './wood';
-import { loadWood, wantsHighResWood, worldScaleUVs } from './wood';
 
-export const CARD_SIZE = { width: 1.3, height: 0.8, depth: 0.012 } as const;
-
-/** Linear multiplier on the scanned wood, a saturated red mahogany, pulling it back to the room's dark walnut. */
-const DESK_WOOD_TINT = new THREE.Color(0.55, 1, 1.1);
-
-const BOX = { width: 1.5, depth: 1.25, height: 0.5, frontHeight: 0.32, wall: 0.05 } as const;
-const SPACING = 1.7;
-const MAX_VISIBLE = 40;
+/** One tile of the oak photograph covers this many world units (WOOD_TILE in build_desk.py). */
+const WOOD_TILE = 5;
+/** A full box: more cards than this change only the number on its front. */
+const MAX_VISIBLE = 14;
 const CARD_TILT = -0.22;
 const TRAY_CARD_STEP = 0.014;
-const BOX_Z = -0.3;
-/** Portrait: two rows (1-2-3 at the back, 4-5-★ in front). */
-const PORTRAIT_ROWS_Z = [-1.15, 0.45] as const;
+/** From one filed card to the next: wide enough to see each one's stripe. */
+const CARD_STEP = 0.064;
+/** CSS pixels: how wide a filed card is ever shown, for the sharpness of its text. */
+export const FILED_WIDTH = 320;
+/** Lettering on the front of a block: width, height, and the gap from the block's top edge. */
+const LABEL = { width: 1.33, height: 0.551, drop: 0.09 } as const;
+const PRESS_DEPTH = 0.07;
 
 export interface Slot {
   position: THREE.Vector3;
@@ -29,192 +37,434 @@ export interface Slot {
 interface BoxView {
   box: Box;
   group: THREE.Group;
+  /** The box's cards, the one put in last at the end. */
+  cards: Card[];
+  /** Every card but the front one: the box's stripe, no text. */
   stack: THREE.InstancedMesh;
+  /** The front card, with its text. */
+  front: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** What the front card shows now. */
+  shown: string;
   labelCanvas: HTMLCanvasElement;
   labelTexture: THREE.CanvasTexture;
   material: THREE.MeshStandardMaterial;
-  count: number;
+  /** The block's extent in the world, for hover. */
+  bounds: THREE.Box3;
 }
 
-/** The desk, five Leitner boxes, the mastered tray, and the card stacks inside them. */
+interface LightMaps {
+  room: THREE.Texture;
+  towers: THREE.Texture;
+}
+
+export interface DeskAssets {
+  towers: THREE.BufferGeometry[];
+  oak: THREE.Texture;
+  light: LightMaps;
+  mode: LayoutMode;
+}
+
+const LIGHT_URLS: Record<LayoutMode, { room: string; towers: string }> = {
+  landscape: { room: roomLightLandscape, towers: towerLightLandscape },
+  portrait: { room: roomLightPortrait, towers: towerLightPortrait },
+};
+
+/** One more try after a dropped connection: without these files the session would run in text mode. */
+const retry = <T>(load: () => Promise<T>): Promise<T> => load().catch(() => new Promise((resolve) => setTimeout(resolve, 400)).then(load));
+
+async function loadColor(url: string): Promise<THREE.Texture> {
+  const texture = await retry(() => new THREE.TextureLoader().loadAsync(url));
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+async function loadLight(mode: LayoutMode): Promise<LightMaps> {
+  const [room, towers] = await Promise.all([loadColor(LIGHT_URLS[mode].room), loadColor(LIGHT_URLS[mode].towers)]);
+  for (const texture of [room, towers]) texture.channel = 1;
+  return { room, towers };
+}
+
+/** Everything the desk is made of, for the layout the screen has now. The other layout's light loads on rotation. */
+export async function loadDeskAssets(mode: LayoutMode): Promise<DeskAssets> {
+  const [towers, oak, light] = await Promise.all([retry(loadTowers), loadColor(oakUrl), loadLight(mode)]);
+  oak.wrapS = oak.wrapT = THREE.RepeatWrapping;
+  return { towers, oak, light, mode };
+}
+
+/** The desk, five lacquered blocks climbing like stairs, the mastered tray on top, and the cards inside them. */
 export class Desk implements DeskView {
   readonly root = new THREE.Group();
-  /** Asks the stage for a redraw (label textures and stacks changed). */
+  /** Asks the stage for a redraw (labels, stacks or positions changed). */
   onInvalidate: () => void = () => {};
   private readonly views = new Map<Box, BoxView>();
-  private readonly cardGeometry = new THREE.BoxGeometry(CARD_SIZE.width, CARD_SIZE.height, CARD_SIZE.depth);
-  private readonly stackMaterial = new THREE.MeshStandardMaterial({ color: '#efe5cc', roughness: 0.9 });
-  private readonly deskMaterial = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0.05 });
+  private readonly room: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly light = new Map<LayoutMode, Promise<LightMaps>>();
+  private readonly motions = new Set<gsap.core.Animation>();
+  private mode: LayoutMode;
   private highlighted: Box | null = null;
 
-  /** Settles once the photo-scanned wood is on the desk, or its load failed and the procedural grain stays. */
-  readonly woodReady: Promise<void>;
-
-  /** `wood` is the 1K set, requested at boot so it loads alongside the database and fonts. */
-  constructor(wood: Promise<WoodMaps>) {
-    this.root.add(this.buildDesk());
-    for (let box = 1; box <= MASTERED; box++) this.buildBox(box as Box);
-    this.woodReady = wood.then(
-      (maps) => this.applyWood(maps),
-      (error: unknown) => console.warn('Desk wood failed to load; keeping the procedural grain', error),
-    );
-    // The same image, sharper: swapping it in after the first paint isn't visible as a change.
-    if (wantsHighResWood()) {
-      void this.woodReady
-        .then(() => loadWood('2k'))
-        .then(
-          (maps) => this.applyWood(maps),
-          (error: unknown) => console.warn('2K desk wood failed to load; keeping 1K', error),
-        );
+  constructor(assets: DeskAssets, wall: THREE.ColorRepresentation) {
+    this.mode = assets.mode;
+    this.light.set(assets.mode, Promise.resolve(assets.light));
+    assets.oak.anisotropy = maxTextureAnisotropy();
+    this.room = new THREE.Mesh(roomGeometry(assets.mode), bakedMaterial({ color: wall, wood: assets.oak, light: assets.light.room, roughness: 0.95 }));
+    this.room.receiveShadow = true;
+    this.root.add(this.room);
+    const state = { read: { value: 0 }, shade: { value: 1 } };
+    const paper = (options: THREE.MeshStandardMaterialParameters) => paperMaterial(options, state);
+    const card = cardGeometry(4, true);
+    card.clearGroups();
+    // Cards standing in a box darken towards its floor; the ones lying in the tray are open to the light.
+    const flat = card.clone();
+    flat.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(flat.getAttribute('position').count * 3).fill(1), 3));
+    for (const box of BOXES) {
+      const blank = paper({ color: '#f6f9ff', map: stripeTexture(box) });
+      // Drawn again with the first card; having a texture from the start settles the shader.
+      const front = paper({ map: blankTexture() });
+      this.buildBox(box, assets, box === MASTERED ? flat : card, blank, front);
     }
   }
 
-  /** Objects that respond to hover picking, tagged with `userData.box`. */
-  get pickables(): THREE.Object3D[] {
-    return [...this.views.values()].map((view) => view.group);
+  get animating(): boolean {
+    return this.motions.size > 0;
   }
 
-  setCounts(counts: Record<Box, number>): void {
-    for (const view of this.views.values()) this.setCount(view.box, counts[view.box]);
+  setWall(color: THREE.ColorRepresentation): void {
+    this.room.material.color.set(color);
+    this.onInvalidate();
   }
 
-  setCount(box: Box, count: number): void {
+  setCards(cards: Card[]): void {
+    const sorted = [...cards].sort(byLastChange);
+    for (const view of this.views.values()) {
+      view.cards = sorted.filter((card) => card.box === view.box);
+      this.refresh(view);
+    }
+  }
+
+  putBack(card: Card): void {
+    const view = this.views.get(card.box)!;
+    view.cards = [...view.cards.filter(({ id }) => id !== card.id), card].sort(byLastChange);
+    this.refresh(view);
+  }
+
+  /** Takes a card out of a box and returns where it stood: in front, or just behind the front card. */
+  take(card: Card, box: Box): Slot {
     const view = this.views.get(box)!;
-    view.count = Math.max(0, count);
-    view.stack.count = Math.min(view.count, MAX_VISIBLE);
-    drawBoxLabel(view.labelCanvas, box === MASTERED ? '★' : String(box), view.count);
+    const isFront = view.cards.at(-1)?.id === card.id;
+    view.cards = view.cards.filter(({ id }) => id !== card.id);
+    this.refresh(view);
+    if (isFront || !view.cards.length) return this.slot(box, view.cards.length);
+    const slot = this.slot(box, view.cards.length - 1);
+    slot.position.add(new THREE.Vector3(0, 0, -CARD_SIZE.depth * 1.5).applyQuaternion(slot.quaternion));
+    return slot;
+  }
+
+  /** Puts a card in front of the others in its box. The desk takes over `face`, the drawing of its question. */
+  put(card: Card, face: THREE.Texture): void {
+    const view = this.views.get(card.box)!;
+    view.cards = [...view.cards.filter(({ id }) => id !== card.id), card];
+    this.refresh(view, face);
+  }
+
+  /** Where the next card put in this box will stand. */
+  nextSlot(box: Box): Slot {
+    return this.slot(box, this.views.get(box)!.cards.length);
+  }
+
+  private refresh(view: BoxView, face?: THREE.Texture): void {
+    const { box, cards, front, stack } = view;
+    const visible = Math.min(cards.length, MAX_VISIBLE);
+    stack.count = Math.max(0, visible - 1);
+    front.visible = visible > 0;
+    placeInStack(front, box, Math.max(0, visible - 1));
+    const card = cards.at(-1);
+    const shown = card ? `${card.id}\n${card.front}` : '';
+    if (card && (face || shown !== view.shown)) {
+      front.material.map?.dispose();
+      front.material.map = face ?? drawCardFace(card.front, 'front', box, FILED_WIDTH);
+      view.shown = shown;
+    }
+    drawBoxLabel(view.labelCanvas, box, cards.length);
     view.labelTexture.needsUpdate = true;
     this.onInvalidate();
   }
 
   setLayout(mode: LayoutMode): void {
-    for (const view of this.views.values()) view.group.position.copy(boxPosition(view.box, mode));
+    if (mode !== this.mode) {
+      this.mode = mode;
+      this.room.geometry.dispose();
+      this.room.geometry = roomGeometry(mode);
+      void this.relight(mode);
+    }
+    this.settle();
+    for (const view of this.views.values()) {
+      const { x, z } = towerPosition(view.box, mode);
+      view.group.position.set(x, 0, z);
+      view.bounds.set(
+        new THREE.Vector3(x - TOWER.width / 2, 0, z - TOWER.depth / 2),
+        new THREE.Vector3(x + TOWER.width / 2, towerHeight(view.box), z + TOWER.depth / 2),
+      );
+    }
     this.root.updateMatrixWorld(true);
     this.onInvalidate();
   }
 
-  count(box: Box): number {
-    return this.views.get(box)!.count;
-  }
-
   /** World transform of the card at `index` in the box's stack (clamped to the visible range). */
-  slot(box: Box, index: number): Slot {
-    const view = this.views.get(box)!;
+  private slot(box: Box, index: number): Slot {
     const dummy = new THREE.Object3D();
     placeInStack(dummy, box, Math.min(index, MAX_VISIBLE - 1));
-    view.group.updateWorldMatrix(true, false);
-    dummy.applyMatrix4(view.group.matrixWorld);
+    const { x, z } = towerPosition(box, this.mode);
+    dummy.position.x += x;
+    dummy.position.z += z;
     return { position: dummy.position.clone(), quaternion: dummy.quaternion.clone() };
   }
 
-  /** Slot for the top card, the one drawn next. */
-  topSlot(box: Box): Slot {
-    return this.slot(box, Math.max(this.count(box) - 1, 0));
+  /** Middle of a block's top edge, where a tumbling card lands. */
+  step(box: Box): THREE.Vector3 {
+    const { x, z } = towerPosition(box, this.mode);
+    return new THREE.Vector3(x, towerHeight(box) + 0.32, z + 0.1);
+  }
+
+  /** The nearest block under a ray, or null. */
+  boxAt(ray: THREE.Ray): Box | null {
+    let nearest: Box | null = null;
+    let best = Infinity;
+    const hit = new THREE.Vector3();
+    for (const { box, bounds } of this.views.values()) {
+      if (!ray.intersectBox(bounds, hit)) continue;
+      const distance = hit.distanceToSquared(ray.origin);
+      if (distance < best) [best, nearest] = [distance, box];
+    }
+    return nearest;
   }
 
   setHighlight(box: Box | null): void {
     if (box === this.highlighted) return;
-    if (this.highlighted) this.views.get(this.highlighted)!.material.emissive.setHex(0x000000);
-    if (box) this.views.get(box)!.material.emissive.setHex(0x2a1a08);
+    if (this.highlighted) this.views.get(this.highlighted)!.material.userData.glow.value = 0;
+    if (box) this.views.get(box)!.material.userData.glow.value = 0.12;
     this.highlighted = box;
   }
 
-  private applyWood({ map, normalMap, roughnessMap }: WoodMaps): void {
-    const material = this.deskMaterial;
-    for (const old of [material.map, material.normalMap, material.roughnessMap]) old?.dispose();
-    for (const texture of [map, normalMap, roughnessMap]) texture.anisotropy = maxTextureAnisotropy();
-    Object.assign(material, { map, normalMap, roughnessMap, roughness: 1 });
-    material.color.copy(DESK_WOOD_TINT);
-    // New texture slots change the shader, so it must recompile.
-    material.needsUpdate = true;
+  /** A block gives a little when a card lands in it, like a piano key. */
+  press(box: Box, strength = 1): void {
+    const { position } = this.views.get(box)!.group;
+    this.track(
+      gsap
+        .timeline()
+        .to(position, { y: -PRESS_DEPTH * strength, duration: 0.07, ease: 'power2.out' })
+        .to(position, { y: 0, duration: 0.42, ease: 'elastic.out(1.1, 0.42)' }),
+    );
+  }
+
+  /** The staircase rises out of the desk, lowest step first. */
+  rise(): void {
+    const timeline = gsap.timeline();
+    for (const { box, group } of this.views.values()) {
+      timeline.fromTo(group.position, { y: -towerHeight(box) - 0.4 }, { y: 0, duration: 0.95, ease: 'expo.out' }, (box - 1) * 0.07);
+    }
+    this.track(timeline);
+  }
+
+  /** A ripple up the stairs at the end of a session. */
+  wave(): void {
+    const timeline = gsap.timeline();
+    for (const { box, group } of this.views.values()) {
+      timeline.to(group.position, { y: 0.16, duration: 0.16, ease: 'sine.out', yoyo: true, repeat: 1 }, (box - 1) * 0.06);
+    }
+    this.track(timeline);
+  }
+
+  /** Lands every block in place. */
+  settle(): void {
+    for (const motion of [...this.motions]) motion.progress(1);
+    for (const { group } of this.views.values()) group.position.y = 0;
+  }
+
+  private track(motion: gsap.core.Animation): void {
+    this.motions.add(motion);
+    motion.eventCallback('onComplete', () => {
+      this.motions.delete(motion);
+      this.onInvalidate();
+    });
     this.onInvalidate();
   }
 
-  private buildDesk(): THREE.Object3D {
-    const top = new THREE.Mesh(worldScaleUVs(new THREE.BoxGeometry(14, 0.3, 16)), this.deskMaterial);
-    top.position.set(0, -0.15, 1.8);
-    top.receiveShadow = true;
-    return top;
+  /** Loads the light for the layout the screen doesn't have now, so turning a phone never waits for it. */
+  async loadOtherLight(): Promise<THREE.Texture[]> {
+    const { room, towers } = await this.lightFor(this.mode === 'landscape' ? 'portrait' : 'landscape');
+    return [room, towers];
   }
 
-  private buildBox(box: Box): void {
+  private lightFor(mode: LayoutMode): Promise<LightMaps> {
+    let light = this.light.get(mode);
+    if (!light) {
+      light = loadLight(mode);
+      this.light.set(mode, light);
+      // A failed download is tried again the next time it is needed.
+      light.catch(() => this.light.delete(mode));
+    }
+    return light;
+  }
+
+  private async relight(mode: LayoutMode): Promise<void> {
+    try {
+      const light = await this.lightFor(mode);
+      if (mode !== this.mode) return;
+      this.room.material.lightMap = light.room;
+      for (const view of this.views.values()) view.material.lightMap = light.towers;
+      this.onInvalidate();
+    } catch (error) {
+      console.warn('Light for this layout failed to load; keeping the other one', error);
+    }
+  }
+
+  private buildBox(box: Box, assets: DeskAssets, card: THREE.BufferGeometry, blank: THREE.Material, paper: THREE.MeshStandardMaterial): void {
     const group = new THREE.Group();
-    group.position.copy(boxPosition(box, 'landscape'));
-    group.userData.box = box;
-    const material = new THREE.MeshStandardMaterial({ color: box === MASTERED ? '#3d2b1e' : '#7a4f2e', roughness: 0.7 });
-    const tray = box === MASTERED;
-    const height = tray ? 0.12 : BOX.height;
-    const front = tray ? 0.12 : BOX.frontHeight;
-    const { width, depth, wall } = BOX;
-
-    const parts: Array<[number, number, number, number, number, number]> = [
-      [width, wall, depth, 0, wall / 2, 0],
-      [width, height, wall, 0, height / 2, -depth / 2 + wall / 2],
-      [width, front, wall, 0, front / 2, depth / 2 - wall / 2],
-      [wall, height, depth, -width / 2 + wall / 2, height / 2, 0],
-      [wall, height, depth, width / 2 - wall / 2, height / 2, 0],
-    ];
-    for (const [w, h, d, x, y, z] of parts) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    }
-
     const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 384;
-    labelCanvas.height = 96;
+    labelCanvas.width = LABEL_SIZE.width;
+    labelCanvas.height = LABEL_SIZE.height;
     const labelTexture = canvasTexture(labelCanvas);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.28), new THREE.MeshStandardMaterial({ map: labelTexture, roughness: 0.45, metalness: 0.15 }));
-    label.position.set(0, tray ? 0.06 : front / 2, depth / 2 + 0.003);
-    if (tray) {
-      label.position.set(0, 0.07, depth / 2 + 0.06);
-      label.rotation.x = -0.6;
-    }
-    group.add(label);
+    const top = towerHeight(box);
+    const rect = new THREE.Vector4(-LABEL.width / 2, top - LABEL.drop - LABEL.height, LABEL.width, LABEL.height);
+    const material = bakedMaterial({
+      color: PAINT[box].fill,
+      wood: assets.oak,
+      light: assets.light.towers,
+      roughness: 0.38,
+      label: {
+        texture: labelTexture,
+        rect: rect.divideScalar(TOWER_SCALE),
+        ink: new THREE.Color(PAINT[box].ink),
+        front: (TOWER.depth / 2 - 0.02) / TOWER_SCALE,
+      },
+    });
+    const block = new THREE.Mesh(assets.towers[box - 1]!, material);
+    block.scale.setScalar(TOWER_SCALE);
+    block.castShadow = true;
+    block.receiveShadow = true;
+    group.add(block);
 
-    const stack = new THREE.InstancedMesh(this.cardGeometry, this.stackMaterial, MAX_VISIBLE);
+    const stack = new THREE.InstancedMesh(card, blank, MAX_VISIBLE);
     stack.castShadow = true;
     stack.receiveShadow = true;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
     for (let i = 0; i < MAX_VISIBLE; i++) {
       placeInStack(dummy, box, i);
-      // Small jitter so the stack reads as hand-filed paper, not a solid block.
-      dummy.position.x += (Math.random() - 0.5) * 0.03;
-      dummy.rotation.z += (Math.random() - 0.5) * 0.03;
+      // Small jitter so the stack reads as hand-filed paper, not a solid block. Standing cards keep their feet on the floor.
+      dummy.position.x += (Math.random() - 0.5) * 0.045;
+      if (box === MASTERED) dummy.rotation.z += (Math.random() - 0.5) * 0.12;
       dummy.updateMatrix();
       stack.setMatrixAt(i, dummy.matrix);
-      stack.setColorAt(i, color.setHSL(0.11, 0.45, 0.84 + Math.random() * 0.08));
+      stack.setColorAt(i, color.setScalar(0.93 + Math.random() * 0.07));
     }
     stack.count = 0;
     // Bounds are computed while count is 0, so culling would hide the stack forever.
     stack.frustumCulled = false;
     group.add(stack);
 
+    const front = new THREE.Mesh(card, paper);
+    front.castShadow = true;
+    front.receiveShadow = true;
+    group.add(front);
+
     this.root.add(group);
-    this.views.set(box, { box, group, stack, labelCanvas, labelTexture, material, count: 0 });
-    this.setCount(box, 0);
+    const view: BoxView = { box, group, cards: [], stack, front, shown: '', labelCanvas, labelTexture, material, bounds: new THREE.Box3() };
+    this.views.set(box, view);
+    this.refresh(view);
   }
 }
 
-function boxPosition(box: Box, mode: LayoutMode): THREE.Vector3 {
-  if (mode === 'landscape') return new THREE.Vector3((box - (MASTERED + 1) / 2) * SPACING, 0, BOX_Z);
-  const index = box - 1;
-  return new THREE.Vector3(((index % 3) - 1) * SPACING, 0, PORTRAIT_ROWS_Z[index < 3 ? 0 : 1]);
+/** How far the desk and wall carry on past the baked area, so no camera ever sees an edge. */
+const ROOM_MARGIN = 14;
+
+/**
+ * Desk and wall as one mesh: oak below, paint above. Light-map UVs match `add_room` in build_desk.py; past the baked
+ * area they stop at its edge, so the light carries on unchanged.
+ */
+function roomGeometry(mode: LayoutMode): THREE.BufferGeometry {
+  const { wallZ, deskFront, halfWidth, wallHeight } = roomSize(mode);
+  const columns = [
+    [-halfWidth - ROOM_MARGIN, 0],
+    [-halfWidth, 0],
+    [halfWidth, 1],
+    [halfWidth + ROOM_MARGIN, 1],
+  ] as const;
+  // Each row runs left to right: height, depth, light-map v. The desk's back edge appears again as the wall's foot.
+  const surfaces = [
+    {
+      oak: 1,
+      normal: [0, 1, 0],
+      rows: [
+        [0, deskFront + ROOM_MARGIN, 0],
+        [0, deskFront, 0],
+        [0, wallZ, 0.5],
+      ],
+    },
+    {
+      oak: 0,
+      normal: [0, 0, 1],
+      rows: [
+        [0, wallZ, 0.5],
+        [wallHeight, wallZ, 1],
+        [wallHeight + ROOM_MARGIN, wallZ, 1],
+      ],
+    },
+  ] as const;
+  const position: number[] = [];
+  const normal: number[] = [];
+  const oak: number[] = [];
+  const uv: number[] = [];
+  const uv1: number[] = [];
+  const index: number[] = [];
+  for (const surface of surfaces) {
+    surface.rows.forEach(([y, z, v], row) => {
+      columns.forEach(([x, u], column) => {
+        const vertex = position.length / 3;
+        position.push(x, y, z);
+        normal.push(...surface.normal);
+        oak.push(surface.oak);
+        uv.push(x / WOOD_TILE, z / WOOD_TILE);
+        uv1.push(u, v);
+        const far = vertex + columns.length;
+        if (row < surface.rows.length - 1 && column < columns.length - 1) index.push(vertex, vertex + 1, far + 1, vertex, far + 1, far);
+      });
+    });
+  }
+  const geometry = new THREE.BufferGeometry();
+  const set = (name: string, values: number[], size: number) => geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+  set('position', position, 3);
+  set('normal', normal, 3);
+  set('oak', oak, 1);
+  set('uv', uv, 2);
+  set('uv1', uv1, 2);
+  geometry.setIndex(index);
+  return geometry;
 }
 
-/** Local transform of stack card `index`: upright and filed back-to-front in boxes, flat and piled in the tray. */
+/** Oldest first; the same order every time, whatever order the cards come in. */
+function byLastChange(a: Card, b: Card): number {
+  return a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : 1);
+}
+
+/** Local transform of stack card `index`: filed back to front in boxes, standing on the floor and leaning on the back wall; flat and piled in the tray. */
 function placeInStack(target: THREE.Object3D, box: Box, index: number): void {
+  const top = towerHeight(box);
   target.rotation.set(0, 0, 0);
   if (box === MASTERED) {
-    target.position.set(0, BOX.wall + CARD_SIZE.depth / 2 + index * TRAY_CARD_STEP, 0.02);
+    target.position.set(0, top - TOWER.tray + CARD_SIZE.depth / 2 + index * TRAY_CARD_STEP, 0);
     target.rotation.x = -Math.PI / 2;
     return;
   }
-  const usable = BOX.depth - BOX.wall * 2 - 0.22;
-  const z = -BOX.depth / 2 + BOX.wall + 0.16 + (index / (MAX_VISIBLE - 1)) * usable;
-  target.position.set(0, BOX.wall + CARD_SIZE.height / 2 - 0.02, z);
+  const lean = -CARD_TILT;
+  const { height, depth } = CARD_SIZE;
+  // The card at the back touches the wall's top edge; its lower back corner rests on the floor.
+  const foot = -TOWER.depth / 2 + TOWER.wall + TOWER.well * Math.tan(lean) + index * CARD_STEP;
+  target.position.set(
+    0,
+    top - TOWER.well + (height / 2) * Math.cos(lean) + (depth / 2) * Math.sin(lean),
+    foot - (height / 2) * Math.sin(lean) + (depth / 2) * Math.cos(lean),
+  );
   target.rotation.x = CARD_TILT;
 }

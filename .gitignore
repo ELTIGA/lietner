@@ -8,3 +8,6 @@ supabase/.branches
 supabase/.temp
 test-results
 playwright-report
+
+# Blender bakes (assets/blender): big intermediates, rebuilt by build_desk.py
+assets/blender/out/

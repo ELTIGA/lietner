@@ -1,0 +1,96 @@
+/* Colour, type and shape shared by the app and the static pages.
+   One rule carries the palette: colour always means a box. Everything else is ink on a daylit wall, or the reverse at night. */
+
+/* Local fallback sized to Readex Pro's metrics (measured against Arial), so text painted before the font arrives
+   keeps its line breaks and nothing jumps when it swaps in. */
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  src: local('Arial');
+  font-weight: 100 500;
+  size-adjust: 106.8%;
+  ascent-override: 93.6%;
+  descent-override: 23.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 600 700;
+  size-adjust: 103.5%;
+  ascent-override: 96.6%;
+  descent-override: 24.2%;
+  line-gap-override: 0%;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* The five boxes and the mastered tray, with lettering that reads on each. Same values as src/scene/deskLayout.json. */
+  --box-1: #d8381f;
+  --box-2: #f7a90a;
+  --box-3: #17864c;
+  --box-4: #2f9fe0;
+  --box-5: #2b3fae;
+  --box-6: #f3f1ec;
+  --on-dark: #ffffff;
+  --on-light: #14203a;
+
+  /* Day: ink on a white wall in sunlight. Night: the same room by the light of a desk lamp. */
+  --wall: light-dark(#e4e8ef, #2a3560);
+  --fg: light-dark(#14203a, #f1f3fb);
+  --fg-soft: light-dark(#46526d, #c0c9e4);
+  --surface: light-dark(#ffffff, #1b2445);
+  --raised: light-dark(#eceff4, #2a3560);
+  --field: light-dark(#ffffff, #121935);
+  --line: light-dark(rgba(20, 32, 58, 0.16), rgba(214, 222, 250, 0.18));
+  --line-strong: light-dark(rgba(20, 32, 58, 0.42), rgba(214, 222, 250, 0.45));
+  --hover: light-dark(rgba(20, 32, 58, 0.08), rgba(214, 222, 250, 0.12));
+  --scrim: light-dark(transparent, rgba(9, 13, 32, 0.82));
+  --error: light-dark(#b52c16, #ff9b86);
+  --shade: 0 1px 2px light-dark(rgba(20, 32, 58, 0.1), transparent), 0 18px 44px -12px light-dark(rgba(20, 32, 58, 0.32), rgba(0, 0, 0, 0.6));
+
+  --font: 'Readex Pro Variable', 'Readex Pro Fallback', system-ui, sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius: 10px;
+  --radius-panel: 18px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Pinned in Settings (src/theme.ts); otherwise the device decides. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Anything that stands for a box takes its paint: <span data-box="3">. */
+[data-box] {
+  --paint: var(--box-6);
+  --on-paint: var(--on-light);
+}
+
+[data-box='1'] {
+  --paint: var(--box-1);
+  --on-paint: var(--on-dark);
+}
+
+[data-box='2'] {
+  --paint: var(--box-2);
+}
+
+[data-box='3'] {
+  --paint: var(--box-3);
+  --on-paint: var(--on-dark);
+}
+
+[data-box='4'] {
+  --paint: var(--box-4);
+}
+
+[data-box='5'] {
+  --paint: var(--box-5);
+  --on-paint: var(--on-dark);
+}

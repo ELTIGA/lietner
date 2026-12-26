@@ -1,6 +1,7 @@
 import { hasArabic } from '../scene/wrap';
 import { t } from '../strings';
 import { h, syncArabicLang } from './dom';
+import { icon } from './icons';
 
 type Tone = 'primary' | 'danger' | 'plain';
 
@@ -63,7 +64,7 @@ export function openDialog<T>(spec: DialogSpec<T>): Promise<T> {
           'div',
           { class: 'drawer-head' },
           h('h2', {}, spec.title),
-          h('button', { class: 'btn icon', type: 'button', 'aria-label': t.dialog.cancel, onclick: () => close(spec.cancelValue) }, '✕'),
+          h('button', { class: 'btn icon', type: 'button', 'aria-label': t.dialog.cancel, onclick: () => close(spec.cancelValue) }, icon('close')),
         ),
         ...(spec.body?.(close) ?? []),
         actions?.length ? h('div', { class: 'dialog-actions' }, ...actions) : null,

@@ -7,9 +7,10 @@ export type LayoutMode = 'landscape' | 'portrait';
 
 /** The boxes and their card stacks: the 3D desk, or the DOM text mode without WebGL. */
 export interface DeskView {
-  setCounts(counts: Record<Box, number>): void;
-  setCount(box: Box, count: number): void;
-  count(box: Box): number;
+  /** Files a whole deck: each card in its box, the one put there last in front. */
+  setCards(cards: Card[]): void;
+  /** Returns a card that was out but not graded to where it was. */
+  putBack(card: Card): void;
 }
 
 /** The single card under review. Every animation can be fast-forwarded with finish(). */
@@ -20,11 +21,11 @@ export interface CardView {
   setSpeed(speed: AnimationSpeed): void;
   /** Jump any running animation to its end state (its completion callbacks still fire). */
   finish(): void;
-  /** Lift the top card of `from` (default: the card's box) to the reading position, front up. */
+  /** Lift a card out of `from` (default: the card's box) to the reading position, front up. */
   draw(card: Card, from?: Box): Promise<void>;
   flip(): Promise<void>;
-  /** Fly the card into `to` (a box or the mastered tray). */
-  file(to: Box, knew: boolean): Promise<void>;
+  /** Fly the card into the box (or the mastered tray) it now belongs to. */
+  file(card: Card, knew: boolean): Promise<void>;
   hide(): void;
   /** True when a screen point (client px) is on the visible card. */
   hitTest(clientX: number, clientY: number): boolean;

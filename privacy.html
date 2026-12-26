@@ -22,14 +22,16 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://lietner.app/og.jpg" />
-    <meta name="theme-color" content="#15110e" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e4e8ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2a3560" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" sizes="any" type="image/svg+xml" />
     <script type="module" src="/src/legal.ts"></script>
   </head>
   <body>
     <main class="page">
-      <a class="back" href="/"><span aria-hidden="true">L</span>Lietner</a>
+      <a class="back" href="/"><svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect data-box="1" x="0" y="21" width="6" height="9"/><rect data-box="2" x="6" y="16.5" width="6" height="13.5"/><rect data-box="3" x="12" y="12" width="6" height="18"/><rect data-box="4" x="18" y="7.5" width="6" height="22.5"/><rect data-box="5" x="24" y="3" width="6" height="27"/></svg>Lietner</a>
       <h1>Privacy policy</h1>
       <p class="updated">Last updated 11 October 2026</p>
 
@@ -99,7 +101,7 @@
       <h2>Cookies and browser storage</h2>
       <p>
         Lietner uses no advertising or tracking cookies, so there is no cookie banner. It uses your browser's storage only for things the
-        app needs to work: your decks (IndexedDB), your sign-in session if you have an account (local storage), and a copy of the app so it
+        app needs to work: your decks (IndexedDB), your light or dark choice and, if you have an account, your sign-in session (local storage), and a copy of the app so it
         works offline (service worker cache).
       </p>
 

@@ -5,6 +5,8 @@ export interface ToastOptions {
   /** Milliseconds before it hides itself; 0 keeps it until dismissed. */
   duration?: number;
   tone?: 'info' | 'error';
+  /** The box this is about, shown as a dab of its colour. */
+  box?: number;
 }
 
 export interface ToastHandle {
@@ -22,9 +24,14 @@ function toastRegion(): HTMLElement {
 }
 
 /** Small message at the bottom of the screen, optionally with one action (Undo, Reload). */
-export function showToast(message: string, { action, duration = 5000, tone = 'info' }: ToastOptions = {}): ToastHandle {
+export function showToast(message: string, { action, duration = 5000, tone = 'info', box }: ToastOptions = {}): ToastHandle {
   let timer = 0;
-  const element = h('div', { class: `toast ${tone}` }, h('span', { class: 'toast-message' }, message));
+  const element = h(
+    'div',
+    { class: `toast ${tone}` },
+    box ? h('span', { class: 'chip', dataset: { box: String(box) }, 'aria-hidden': 'true' }) : null,
+    h('span', { class: 'toast-message' }, message),
+  );
   const dismiss = () => {
     window.clearTimeout(timer);
     element.classList.add('leaving');

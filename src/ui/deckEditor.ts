@@ -8,6 +8,7 @@ import { t } from '../strings';
 import type { App } from './app';
 import { confirmDialog } from './dialog';
 import { h, syncArabicLang, watchKeyboardInset } from './dom';
+import { icon } from './icons';
 import { showError } from './toast';
 
 /** Slide-in drawer for renaming a deck, adding/importing cards and editing the card list. */
@@ -28,6 +29,9 @@ export class DeckEditor {
     });
   }
 
+  /** Set while the app reloads the deck after the editor closed. */
+  private reloading: Promise<void> | null = null;
+
   get isOpen(): boolean {
     return this.element.classList.contains('open');
   }
@@ -41,6 +45,16 @@ export class DeckEditor {
     this.app.setBackgroundInert(true);
     // Space taken by the on-screen keyboard, as padding at the bottom of the sheet.
     this.stopKeyboardWatch = watchKeyboardInset(this.element);
+    this.focusFirst();
+    // Reopened straight after closing: the deck is still reloading, so draw the last edits once they are in.
+    void this.reloading?.then(() => {
+      if (!this.isOpen) return;
+      this.render();
+      this.focusFirst();
+    });
+  }
+
+  private focusFirst(): void {
     this.element.querySelector<HTMLTextAreaElement>('textarea')?.focus();
   }
 
@@ -52,7 +66,8 @@ export class DeckEditor {
     this.stopKeyboardWatch?.();
     this.stopKeyboardWatch = null;
     this.pendingImport = null;
-    void this.app.reload().then(() => {
+    this.reloading = this.app.reload().then(() => {
+      this.reloading = null;
       // Re-rendering usually replaces the opener, so fall back to the home panel's main action.
       if (this.opener?.isConnected) this.opener.focus();
       else this.app.focusHome();
@@ -75,7 +90,7 @@ export class DeckEditor {
     });
 
     this.element.replaceChildren(
-      h('div', { class: 'drawer-head' }, name, h('button', { class: 'btn icon', 'aria-label': t.editor.close, onclick: () => this.close() }, '✕')),
+      h('div', { class: 'drawer-head' }, name, h('button', { class: 'btn icon', 'aria-label': t.editor.close, onclick: () => this.close() }, icon('close'))),
       h('div', { class: 'drawer-body' }, this.addForm(), this.importSection(), this.cardList(), this.dangerZone()),
     );
   }
@@ -219,12 +234,12 @@ export class DeckEditor {
       { class: 'card-row' },
       h(
         'span',
-        { class: `box-badge b${card.box}`, title: card.box === MASTERED ? t.editor.mastered : t.editor.box(card.box) },
-        card.box === MASTERED ? '★' : String(card.box),
+        { class: 'box-badge', dataset: { box: String(card.box) }, title: card.box === MASTERED ? t.editor.mastered : t.editor.box(card.box) },
+        card.box === MASTERED ? icon('star') : String(card.box),
       ),
       front,
       back,
-      h('button', { class: 'btn icon small', 'aria-label': t.editor.deleteCard(card.front), onclick: remove }, '✕'),
+      h('button', { class: 'btn icon small', 'aria-label': t.editor.deleteCard(card.front), onclick: remove }, icon('close')),
     );
   }
 

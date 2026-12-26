@@ -7,12 +7,12 @@
 **Leitner-system flashcards on a 3D desk.**<br>
 Free, open source, works offline, no account needed.
 
-[![Live at lietner.app](https://img.shields.io/badge/live-lietner.app-b8402b)](https://lietner.app)
+[![Live at lietner.app](https://img.shields.io/badge/live-lietner.app-d8381f)](https://lietner.app)
 [![CI](https://github.com/ELTIGA/lietner/actions/workflows/ci.yml/badge.svg)](https://github.com/ELTIGA/lietner/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.json)
 [![PWA: works offline](https://img.shields.io/badge/PWA-works%20offline-5a0fc8)](#features)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-3d6b47)](CONTRIBUTING.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-17864c)](CONTRIBUTING.md)
 
 **[Open the app](https://lietner.app)** · [How it works](#how-the-leitner-system-works) · [Features](#features) · [Run it locally](#getting-started) · [Contribute](#contributing) · [Donate](#support-lietner)
 
@@ -24,11 +24,11 @@ Free, open source, works offline, no account needed.
 
 <table>
   <tr>
-    <td width="66%"><img src="docs/screenshots/desktop-question.jpg" alt="Desktop: the question side of a card, lifted above five wooden boxes on a walnut desk"></td>
-    <td width="34%" rowspan="2" align="center"><img src="docs/screenshots/phone-question.jpg" alt="Phone: the portrait desk with boxes in two rows and the question card in front" width="260"></td>
+    <td width="66%"><img src="docs/screenshots/desktop-question.jpg" alt="Desktop: the question side of a card, held up in front of the desk, with the boxes out of focus behind it"></td>
+    <td width="34%" rowspan="2" align="center"><img src="docs/screenshots/phone-question.jpg" alt="Phone: the question card held up in front of the blurred boxes" width="260"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/desktop-answer.jpg" alt="Desktop: the answer side, with Missed and Knew it buttons and their keyboard shortcuts"></td>
+    <td><img src="docs/screenshots/desktop-answer.jpg" alt="Desktop: the answer side in the box's colour, with Missed and Knew it painted as the boxes they lead to"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/desktop-ai-import.jpg" alt="The starter sheet: copy a prompt into your own AI, then paste its JSON reply to import cards"></td>
@@ -42,13 +42,13 @@ Free, open source, works offline, no account needed.
 
 ## What it is
 
-Five boxes sit on a walnut desk. Each due card lifts out, flips to show the answer, and files itself into the next box, or back into box 1 if you missed it. The same desk works on phones, tablets and desktops. Signing in is optional; it syncs your decks and progress between devices.
+Five boxes climb a sunlit desk like stairs, each a little taller than the last. Each due card is held up in front of you while the desk falls out of focus. It flips to show the answer and files itself into the next box, or back into box 1 if you missed it. The same desk works on phones, tablets and desktops. Signing in is optional; it syncs your decks and progress between devices.
 
 ## How the Leitner system works
 
 - New cards start in **box 1**. Boxes 1 to 5 come due every **1, 2, 4, 8 and 16 days**.
 - You grade yourself. **Knew it** moves a card up one box. **Missed** sends it back to box 1, due tomorrow.
-- Knowing a card in box 5 **masters** it (the ★ tray). Each session reviews every card that's due.
+- Knowing a card in box 5 **masters** it (the tray with the star). Each session reviews every card that's due.
 
 Cards you know well come back rarely, and cards you struggle with come back often. That's spaced repetition, with no algorithm to tune.
 
@@ -130,7 +130,8 @@ cp .env.example .env.local  # paste the URL and key, then restart npm run dev
 - `?today=3` shifts the app clock forward 3 days (dev server only), to test schedules.
 - `window.__leitner` exposes the stage, the desk, the card actor and the app in dev.
 - Data is tied to the URL origin. `npm run dev` (:5173), `npm run preview` (:4173) and lietner.app each have their own database.
-- With `npm run dev` running, `node scripts/capture-assets.mjs http://localhost:5173` recaptures `public/og.jpg` and the demo frames. Then `python3 scripts/frames-to-gif.py` turns the frames into `docs/demo.gif`.
+- With `npm run dev` running, `node scripts/capture-assets.mjs http://localhost:5173` recaptures `public/og.jpg`, the README screenshots and the demo frames. Then `python3 scripts/frames-to-gif.py` turns the frames into `docs/demo.gif`. `node scripts/capture-video.mjs` records `docs/demo.mp4`.
+- The desk's mesh and lightmaps are built in Blender. See [Desk assets](docs/architecture.md#desk-assets).
 
 ## Project structure
 
@@ -145,7 +146,8 @@ src/telemetry  analytics and crash reports with card text scrubbed
 src/strings.ts every user-visible string
 supabase/      SQL migration (tables, row-level security, triggers) and pgTAP tests
 e2e/           Playwright specs
-scripts/       capture scripts for the demo GIF and Open Graph image
+assets/        Blender scripts and source texture for the desk
+scripts/       capture scripts for the demo, screenshots and Open Graph image
 ```
 
 ## Documentation
@@ -169,4 +171,4 @@ Lietner is free and costs nothing to run until it outgrows the free tiers. If it
 
 ## License
 
-[MIT](LICENSE). The animation library [GSAP](https://gsap.com) is used under its own [Standard License](https://gsap.com/standard-license).
+[MIT](LICENSE). The animation library [GSAP](https://gsap.com) is used under its own [Standard License](https://gsap.com/standard-license). The desk's oak is [Silver Oak Veneer](https://polyhaven.com/a/silver_oak_veneer_01) by Jenelle van Heerden (Poly Haven, CC0). The typefaces, [Readex Pro](https://github.com/ThomasJockin/readexpro) and [Noto Naskh Arabic](https://github.com/notofonts/arabic), are under the SIL Open Font License.
